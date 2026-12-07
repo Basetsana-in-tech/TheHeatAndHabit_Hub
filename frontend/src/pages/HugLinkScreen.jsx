@@ -22,7 +22,7 @@ function HugHeartGraphic() {
   );
 }
 
-export default function HugLinkScreen({ hugId, hugHash, onGoHome }) {
+export default function HugLinkScreen({ hugSlug, onGoHome }) {
   const [hug, setHug] = useState(null);
   const [loading, setLoading] = useState(true);
   const [huggingBack, setHuggingBack] = useState(false);
@@ -31,11 +31,11 @@ export default function HugLinkScreen({ hugId, hugHash, onGoHome }) {
     let active = true;
     (async () => {
       setLoading(true);
-      const record = await fetchHugMessage(hugId, hugHash);
+      const record = await fetchHugMessage(hugSlug);
       if (active && record) {
         setHug(record);
-        if (!record.opened_at && hugId) {
-          await markHugOpened(hugId);
+        if (!record.opened_at) {
+          await markHugOpened(hugSlug);
         }
       }
       if (active) setLoading(false);
@@ -43,22 +43,23 @@ export default function HugLinkScreen({ hugId, hugHash, onGoHome }) {
     return () => {
       active = false;
     };
-  }, [hugId, hugHash]);
+  }, [hugSlug]);
 
   const handleHugBack = async () => {
     if (!hug || hug.hugged_back) return;
     setHuggingBack(true);
-    const updated = await sendHugBack(hug.id);
+    const updated = await sendHugBack(hug.slug || hugSlug);
     if (updated) {
       setHug((prev) => ({ ...prev, ...updated }));
     }
     setHuggingBack(false);
+    onGoHome();
   };
 
   if (loading) {
     return (
       <div className="hug-shell hug-shell--centered">
-        <p className="hug-loading-text">Opening your hug...</p>
+        <p className="hug-loading-text">Opening your Weather Pal message...</p>
       </div>
     );
   }
@@ -67,7 +68,7 @@ export default function HugLinkScreen({ hugId, hugHash, onGoHome }) {
     return (
       <div className="hug-shell hug-shell--centered">
         <div className="hug-container hug-empty-container">
-          <h1 className="hug-empty-title">Hug link not found</h1>
+          <h1 className="hug-empty-title">Message link not found</h1>
           <p className="hug-empty-subtitle">
             Check the link or send a new weather check-in.
           </p>
@@ -117,15 +118,15 @@ export default function HugLinkScreen({ hugId, hugHash, onGoHome }) {
               color={hug.hugged_back ? '#6EE79D' : '#FFFFFF'}
             />
             {hug.hugged_back
-              ? 'Hug sent back!'
+              ? 'Reply sent!'
               : huggingBack
-                ? 'Sending hug...'
-                : 'Send a hug back'}
+                ? 'Sending reply...'
+                : 'Send a reply'}
           </button>
 
           <p className="hug-status-note">
             {hug.hugged_back
-              ? `${hug.sender_name} received your hug.`
+              ? `${hug.sender_name} received your reply.`
               : `${hug.sender_name} will see you opened this.`}
           </p>
 

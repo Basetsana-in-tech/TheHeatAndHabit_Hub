@@ -59,5 +59,5 @@ export async function translateToSouthAfricanLanguage(text, targetLanguageName) 
     // Offline fallback below
   }
 
-  return { text: cleanText, source: `${langMeta.name} (offline fallback)` };
+  return { text: cleanText, source: `${langMeta.name} (could not translate offline)` };
 }

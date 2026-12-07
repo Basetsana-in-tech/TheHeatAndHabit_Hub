@@ -3,25 +3,21 @@ import LocationScreen from './pages/LocationScreen';
 import ComposeHugScreen from './pages/ComposeHugScreen';
 import HugLinkScreen from './pages/HugLinkScreen';
 import { fetchSawsCityWeather } from './services/sawsApi';
-import { listRecentCheckups } from './services/hugStorage';
+import { listRecentCheckups, parseFriendlySlug } from './services/hugStorage';
 
-function getInitialHugFromUrl() {
+function getInitialSlugFromUrl() {
   try {
-    const params = new URLSearchParams(window.location.search);
-    const id = params.get('hug');
-    const hash = window.location.hash || '';
-    return { id, hash };
+    const parsed = parseFriendlySlug(window.location.pathname);
+    return parsed ? parsed.slug : null;
   } catch {
-    return { id: null, hash: '' };
+    return null;
   }
 }
 
 export default function App() {
-  const initialHug = getInitialHugFromUrl();
-  const [activeHugId, setActiveHugId] = useState(initialHug.id);
-  const [activeHugHash, setActiveHugHash] = useState(initialHug.hash);
+  const [activeSlug, setActiveSlug] = useState(getInitialSlugFromUrl);
   const [screen, setScreen] = useState(() =>
-    initialHug.id || initialHug.hash.includes('h=') ? 'hug' : 'location'
+    getInitialSlugFromUrl() ? 'hug' : 'location'
   );
   const [selectedLocation, setSelectedLocation] = useState(
     () => localStorage.getItem('thh_last_location') || 'Centurion, Gauteng'
@@ -37,6 +33,16 @@ export default function App() {
   useEffect(() => {
     listRecentCheckups().then(setRecentCheckups);
   }, [screen]);
+
+  useEffect(() => {
+    const onPop = () => {
+      const slug = getInitialSlugFromUrl();
+      setActiveSlug(slug);
+      setScreen(slug ? 'hug' : 'location');
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   const handleEnterLocation = async (locInput) => {
     setLoadingCity(true);
@@ -59,43 +65,28 @@ export default function App() {
     }
   };
 
-  const openHugScreen = (id, hashToken = '') => {
-    const nextHash = hashToken ? `#h=${hashToken}` : '';
-    setActiveHugId(id);
-    setActiveHugHash(nextHash);
+  const openHugScreen = (slug) => {
+    setActiveSlug(slug);
     setScreen('hug');
     try {
-      const url = new URL(window.location.href);
-      url.searchParams.set('hug', id);
-      url.hash = nextHash;
-      window.history.pushState({}, '', url);
+      window.history.pushState({}, '', `/${encodeURIComponent(slug)}`);
     } catch {
       // ignore history errors
     }
   };
 
   const goHome = () => {
-    setActiveHugId(null);
-    setActiveHugHash('');
+    setActiveSlug(null);
     setScreen('location');
     try {
-      const url = new URL(window.location.href);
-      url.searchParams.delete('hug');
-      url.hash = '';
-      window.history.pushState({}, '', url);
+      window.history.pushState({}, '', '/');
     } catch {
       // ignore history errors
     }
   };
 
-  if (screen === 'hug' && (activeHugId || activeHugHash)) {
-    return (
-      <HugLinkScreen
-        hugId={activeHugId}
-        hugHash={activeHugHash}
-        onGoHome={goHome}
-      />
-    );
+  if (screen === 'hug' && activeSlug) {
+    return <HugLinkScreen hugSlug={activeSlug} onGoHome={goHome} />;
   }
 
   if (screen === 'compose' && weatherData) {
@@ -107,7 +98,9 @@ export default function App() {
         onSavedHug={(record, name) => {
           setSenderName(name);
           localStorage.setItem('thh_sender_name', name);
-          setRecentCheckups((prev) => [record, ...prev.filter((r) => r.id !== record.id)].slice(0, 5));
+          setRecentCheckups((prev) =>
+            [record, ...prev.filter((r) => r.slug !== record.slug)].slice(0, 5)
+          );
         }}
         onPreviewHug={openHugScreen}
       />
@@ -122,10 +115,7 @@ export default function App() {
       errorMessage={locationError}
       onClearError={() => setLocationError('')}
       onEnterLocation={handleEnterLocation}
-      onOpenExistingHug={(id) => {
-        const hit = recentCheckups.find((c) => c.id === id);
-        openHugScreen(id, hit?.hashToken || '');
-      }}
+      onOpenExistingHug={openHugScreen}
     />
   );
 }

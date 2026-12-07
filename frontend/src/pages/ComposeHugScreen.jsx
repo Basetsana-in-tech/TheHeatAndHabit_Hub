@@ -2,12 +2,13 @@ import { useState } from 'react';
 import {
   ChevronLeft,
   Sparkles,
+  ArrowRight,
+  Loader2,
   Heart,
   Copy,
   Check,
   ExternalLink,
   Share2,
-  Languages,
 } from 'lucide-react';
 import { SA_LANGUAGES, WEATHER_RANGES } from '../data/sawsData';
 import { generateAiCheckupMessage } from '../services/aiMessageApi';
@@ -36,6 +37,7 @@ export default function ComposeHugScreen({
   const [generating, setGenerating] = useState(false);
   const [translating, setTranslating] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [nameError, setNameError] = useState('');
   const [aiSource, setAiSource] = useState('');
   const [savedResult, setSavedResult] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -57,19 +59,43 @@ export default function ComposeHugScreen({
     setGenerating(false);
   };
 
-  const handleTranslateMessage = async () => {
-    const sourceText = message.trim() || extraNote.trim();
-    if (!sourceText) return;
+  const handleLanguageChange = async (nextLang) => {
+    setLanguage(nextLang);
+    const currentMsg = message.trim();
+    const note = extraNote.trim();
+    if (!currentMsg && !note) return;
+
     setTranslating(true);
     setSavedResult(null);
-    const res = await translateToSouthAfricanLanguage(sourceText, language);
-    setMessage(res.text);
-    setAiSource(res.source);
+    if (currentMsg) {
+      // Re-generate or translate cleanly into the newly picked language
+      const res = aiSource
+        ? await generateAiCheckupMessage({
+            recipientName,
+            senderName,
+            location: weatherData?.cityName || 'Centurion, Gauteng',
+            weatherData,
+            language: nextLang,
+            tone,
+            extraNote,
+          })
+        : await translateToSouthAfricanLanguage(currentMsg, nextLang);
+      setMessage(res.text);
+      setAiSource(res.source);
+    }
     setTranslating(false);
   };
 
   const handleSendHugLink = async (e) => {
     e.preventDefault();
+    const cleanSender = senderName.trim();
+    const cleanRecipient = recipientName.trim();
+    if (!cleanSender || !cleanRecipient) {
+      setNameError('Please enter both From and To names.');
+      return;
+    }
+    setNameError('');
+
     let finalMsg = message.trim();
     if (!finalMsg) {
       setGenerating(true);
@@ -89,8 +115,8 @@ export default function ComposeHugScreen({
 
     setSaving(true);
     const saved = await saveHugMessage({
-      senderName,
-      recipientName,
+      senderName: cleanSender,
+      recipientName: cleanRecipient,
       location: weatherData?.cityName || 'Centurion, Gauteng',
       weatherBadge: weatherData?.badge || range.badge,
       weatherSummary: weatherData?.detailLine || range.precautionLine,
@@ -100,7 +126,7 @@ export default function ComposeHugScreen({
     });
     setSaving(false);
     setSavedResult(saved);
-    onSavedHug(saved.record, senderName);
+    onSavedHug(saved.record, cleanSender);
   };
 
   const handleCopy = async () => {
@@ -116,7 +142,7 @@ export default function ComposeHugScreen({
 
   const handleWhatsAppShare = () => {
     if (!savedResult?.shareUrl) return;
-    const text = `I sent you a weather hug on TheHeatAndHabit: ${savedResult.shareUrl}`;
+    const text = `I sent you a Weather Pal message on TheHeatAndHabit: ${savedResult.shareUrl}`;
     window.open(
       `https://wa.me/?text=${encodeURIComponent(text)}`,
       '_blank',
@@ -159,6 +185,9 @@ export default function ComposeHugScreen({
           </h2>
 
           <p className="weather-banner__detail">{weatherData?.detailLine}</p>
+          <p className="weather-banner__source">
+            {weatherData?.sourceLabel || 'Live forecast'} · readings can vary 1–2°C locally
+          </p>
         </section>
 
         <form onSubmit={handleSendHugLink} className="compose-form">
@@ -166,15 +195,19 @@ export default function ComposeHugScreen({
             <div className="compose-names-grid">
               <div className="compose-name-field">
                 <label htmlFor="sender-name" className="compose-name-label">
-                  From
+                  From <span className="compose-required-mark">*</span>
                 </label>
                 <input
                   id="sender-name"
                   type="text"
+                  required
                   aria-label="Your name"
-                  className="compose-name-box-input"
+                  className={`compose-name-box-input ${nameError && !senderName.trim() ? 'compose-name-box-input--error' : ''}`}
                   value={senderName}
-                  onChange={(e) => setSenderName(e.target.value)}
+                  onChange={(e) => {
+                    setSenderName(e.target.value);
+                    if (nameError) setNameError('');
+                  }}
                   placeholder="Your name"
                   maxLength={28}
                 />
@@ -182,25 +215,25 @@ export default function ComposeHugScreen({
 
               <div className="compose-name-field">
                 <label htmlFor="recipient-name" className="compose-name-label">
-                  To
+                  To <span className="compose-required-mark">*</span>
                 </label>
                 <input
                   id="recipient-name"
                   type="text"
+                  required
                   aria-label="Recipient name"
-                  className="compose-name-box-input"
+                  className={`compose-name-box-input ${nameError && !recipientName.trim() ? 'compose-name-box-input--error' : ''}`}
                   value={recipientName}
-                  onChange={(e) => setRecipientName(e.target.value)}
+                  onChange={(e) => {
+                    setRecipientName(e.target.value);
+                    if (nameError) setNameError('');
+                  }}
                   placeholder="Recipient name"
                   maxLength={28}
                 />
               </div>
             </div>
-
-            <p className="compose-ai-hint">
-              <Sparkles size={13} color="#1E6B47" />
-              Write a message or let AI help.
-            </p>
+            {nameError && <p className="compose-name-error">{nameError}</p>}
           </div>
 
           <div className="compose-lang-row">
@@ -211,7 +244,7 @@ export default function ComposeHugScreen({
               id="lang-select"
               className="compose-lang-select"
               value={language}
-              onChange={(e) => setLanguage(e.target.value)}
+              onChange={(e) => handleLanguageChange(e.target.value)}
             >
               {SA_LANGUAGES.map((l) => (
                 <option key={l.code} value={l.name}>
@@ -221,60 +254,70 @@ export default function ComposeHugScreen({
             </select>
           </div>
 
-          <input
-            type="text"
-            className="compose-extra-input"
-            value={extraNote}
-            onChange={(e) => setExtraNote(e.target.value)}
-            placeholder="Add a note (optional)"
-            maxLength={140}
-          />
-
-          <div className="compose-controls-row">
-            <div className="compose-tones">
-              {TONES.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setTone(t)}
-                  className={`chip-pill ${tone === t ? 'active' : ''}`}
-                >
-                  {t}
-                </button>
-              ))}
+          <div className="compose-ai-card">
+            <div className="compose-ai-card__top">
+              <span className="compose-ai-hint">
+                <Sparkles size={13} color="#1E6B47" className="compose-ai-hint__icon" />
+                AI message helper
+              </span>
+              <div className="compose-tones">
+                {TONES.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setTone(t)}
+                    className={`chip-pill compose-tone-chip ${tone === t ? 'active' : ''}`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div className="compose-ai-actions">
-              {(message.trim() || extraNote.trim()) && language !== 'English' && (
-                <button
-                  type="button"
-                  onClick={handleTranslateMessage}
-                  disabled={translating || generating}
-                  className="chip-pill compose-translate-btn"
-                >
-                  <Languages size={14} />
-                  {translating ? 'Translating...' : 'Translate'}
-                </button>
-              )}
-
+            <div className="compose-note-box">
+              <input
+                type="text"
+                aria-label="Write anything for AI to turn into a message"
+                className="compose-extra-input"
+                value={extraNote}
+                onChange={(e) => setExtraNote(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleWriteIt();
+                  }
+                }}
+                placeholder="Write anything..."
+                maxLength={140}
+              />
               <button
                 type="button"
                 onClick={handleWriteIt}
                 disabled={generating || translating}
-                className="btn-forest-green"
+                aria-label="Turn note into message"
+                title="Write message"
+                className="btn-forest-green compose-note-btn"
               >
-                {generating ? 'Writing...' : 'Write it'}
+                {generating || translating ? (
+                  <Loader2 size={16} className="spin" />
+                ) : (
+                  <ArrowRight size={17} />
+                )}
               </button>
             </div>
           </div>
 
-          <div>
+          <div className="compose-message-block">
+            <label htmlFor="compose-message-text" className="compose-name-label">
+              Your message
+            </label>
             <textarea
+              id="compose-message-text"
               rows={5}
               className="compose-textarea"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="Write a message"
+              placeholder="Write a message, or draft from a note above"
               maxLength={400}
             />
             {aiSource && <p className="compose-ai-source">{aiSource} · edit anytime</p>}
@@ -286,18 +329,18 @@ export default function ComposeHugScreen({
             className="btn-forest-dark compose-submit-btn"
           >
             <Heart size={18} />
-            {saving ? 'Creating hug link...' : 'Send hug link'}
+            {saving ? 'Creating link...' : 'Send Weather Pal message link'}
           </button>
         </form>
 
         {savedResult && (
           <section className="share-card">
             <div className="share-card__header">
-              <strong className="share-card__title">Hug link ready!</strong>
+              <strong className="share-card__title">Weather Pal link ready!</strong>
               <span className="share-card__storage">
-                {savedResult.storageMode === 'supabase_receipt'
-                  ? '48h anonymous receipt'
-                  : 'Zero-storage link'}
+                {savedResult.storageMode === 'supabase'
+                  ? '48h Supabase link'
+                  : 'Local link (add Supabase to share)'}
               </span>
             </div>
 
@@ -318,9 +361,9 @@ export default function ComposeHugScreen({
               <button
                 type="button"
                 className="btn-forest-green share-card__open-btn"
-                onClick={() => onPreviewHug(savedResult.record.id, savedResult.hashToken)}
+                onClick={() => onPreviewHug(savedResult.slug)}
               >
-                Open hug <ExternalLink size={13} />
+                Open message <ExternalLink size={13} />
               </button>
             </div>
           </section>

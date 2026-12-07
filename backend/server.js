@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleAiMessage } from './routes/aiMessage.js';
 import { handleTranslate } from './routes/translate.js';
+import { handleWeather } from './routes/weather.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '..', 'dist');
@@ -87,6 +88,18 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, out.status, out.body);
     } catch {
       return sendJson(res, 400, { error: 'Invalid request' });
+    }
+  }
+
+  if (url.pathname === '/api/weather' && req.method === 'GET') {
+    try {
+      const out = await handleWeather({
+        lat: url.searchParams.get('lat'),
+        lon: url.searchParams.get('lon'),
+      });
+      return sendJson(res, out.status, out.body);
+    } catch {
+      return sendJson(res, 500, { error: 'Weather lookup failed' });
     }
   }
 

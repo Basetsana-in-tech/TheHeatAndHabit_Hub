@@ -9,6 +9,12 @@ export default defineConfig({
     emptyOutDir: true,
   },
   server: {
+    watch: {
+      awaitWriteFinish: {
+        stabilityThreshold: 120,
+        pollInterval: 30,
+      },
+    },
     proxy: {
       '/api': 'http://localhost:3001',
     },
