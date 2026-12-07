@@ -225,7 +225,7 @@ export default function LocationScreen({
           )}
 
           <p className="watchlist-card__footer">
-            Live Open-Meteo forecasts · SAWS safety ranges
+            MET Norway &amp; Open-Meteo forecasts · can vary 1–2°C locally
           </p>
         </section>
 
@@ -241,10 +241,10 @@ export default function LocationScreen({
                     : '';
                 return (
                   <button
-                    key={item.id}
+                    key={item.slug || item.id}
                     type="button"
                     className="checkin-item"
-                    onClick={() => onOpenExistingHug(item.id)}
+                    onClick={() => onOpenExistingHug(item.slug || item.id)}
                   >
                     <span className="checkin-item__name">
                       {item.recipient_name} · {item.location.split(',')[0]}
@@ -252,7 +252,7 @@ export default function LocationScreen({
                     <span className={`checkin-item__status ${statusClass}`}>
                       {item.hugged_back ? (
                         <>
-                          <Heart size={12} fill="#1E6B47" color="#1E6B47" /> Hugged back
+                          <Heart size={12} fill="#1E6B47" color="#1E6B47" /> Replied
                         </>
                       ) : item.opened_at ? (
                         <>

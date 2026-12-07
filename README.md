@@ -5,8 +5,8 @@ South African weather check-in app that turns live forecasts into caring, multil
 ## Folder Structure
 
 - `frontend/` — HTML, CSS, and React UI (`index.html`, `public/`, `src/styles/`, `src/pages/`, `src/components/`, `src/data/`, `src/services/`)
-- `backend/` — Shared API route logic (`routes/aiMessage.js`, `routes/translate.js`), standalone Node server (`server.js`), and Supabase SQL schema (`supabase/schema.sql`)
-- `functions/` — Cloudflare Pages Functions (`functions/api/ai-message.js`, `functions/api/translate.js`)
+- `backend/` — Shared API route logic (`routes/aiMessage.js`, `routes/translate.js`, `routes/weather.js`), standalone Node server (`server.js`), and Supabase SQL schema (`supabase/schema.sql`)
+- `functions/` — Cloudflare Pages Functions (`functions/api/ai-message.js`, `functions/api/translate.js`, `functions/api/weather.js`)
 - `climate_cooling_hub/` — Python CLI & climate cooling exercises
 
 ## Deploy Free on Cloudflare Pages (`main` branch)

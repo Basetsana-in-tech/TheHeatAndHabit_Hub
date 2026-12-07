@@ -22,6 +22,10 @@
   font-size: 0.96rem;
   font-weight: 600;
   color: var(--ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Weather-Based Color Warning Plaque */
@@ -58,7 +62,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.65rem;
   margin-bottom: 0.65rem;
 }
 
@@ -119,6 +124,13 @@
   font-weight: 600;
 }
 
+.weather-banner__source {
+  margin-top: 0.45rem;
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.72);
+  font-weight: 500;
+}
+
 /* Form */
 .compose-form {
   display: flex;
@@ -128,12 +140,13 @@
 
 .compose-names-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0.6rem;
-  margin-bottom: 0.45rem;
+  width: 100%;
 }
 
 .compose-name-field {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
@@ -150,6 +163,7 @@
 
 .compose-name-box-input {
   width: 100%;
+  min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border-soft);
   border-radius: 14px;
@@ -164,18 +178,68 @@
   border-color: var(--forest-green);
 }
 
-.compose-ai-hint {
-  font-size: 0.83rem;
-  color: var(--ink-muted);
+.compose-name-box-input--error {
+  border-color: #C2410C;
+}
+
+.compose-required-mark {
+  color: #C2410C;
+}
+
+.compose-name-error {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #C2410C;
+  margin-top: 0.3rem;
+}
+
+.compose-ai-card {
+  background: #EAF4EC;
+  border: 1px solid #C8E1CC;
+  border-radius: 18px;
+  padding: 0.7rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.compose-ai-card__top {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.6rem;
+}
+
+.compose-ai-hint {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--forest-green);
+  display: inline-flex;
+  align-items: center;
   gap: 0.35rem;
+}
+
+.compose-ai-hint__icon {
+  flex-shrink: 0;
+}
+
+.compose-tone-chip {
+  padding: 0.28rem 0.72rem;
+  font-size: 0.78rem;
+}
+
+.compose-message-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
 }
 
 .compose-lang-row {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
+  width: 100%;
 }
 
 .compose-lang-label {
@@ -187,6 +251,11 @@
 
 .compose-lang-select {
   flex: 1;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   background: var(--surface);
   border: 1px solid var(--border-soft);
   border-radius: 14px;
@@ -197,46 +266,51 @@
   outline: none;
 }
 
-.compose-extra-input {
+.compose-note-box {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
   width: 100%;
+  min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border-soft);
-  border-radius: 14px;
-  padding: 0.72rem 0.95rem;
+  border-radius: 16px;
+  padding: 0.35rem 0.35rem 0.35rem 0.85rem;
+}
+
+.compose-note-box:focus-within {
+  border-color: var(--forest-green);
+}
+
+.compose-extra-input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  padding: 0.32rem 0.1rem;
   font-size: 0.92rem;
   color: var(--ink);
   outline: none;
 }
 
-.compose-controls-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.45rem;
-  flex-wrap: wrap;
+.compose-note-btn {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 999px;
 }
 
 .compose-tones {
   display: flex;
-  gap: 0.4rem;
-}
-
-.compose-ai-actions {
-  display: flex;
-  gap: 0.4rem;
-  align-items: center;
-}
-
-.compose-translate-btn {
-  border-color: var(--forest-green);
-  color: var(--forest-green);
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
+  flex-wrap: wrap;
+  gap: 0.35rem;
 }
 
 .compose-textarea {
   width: 100%;
+  min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border-soft);
   border-radius: 18px;
@@ -274,6 +348,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.6rem;
   margin-bottom: 0.55rem;
 }
 

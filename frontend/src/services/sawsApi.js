@@ -2,6 +2,7 @@ import { SA_CITIES_COORDS, SA_PROVINCE_HUBS, WEATHER_RANGES } from '../data/saws
 
 const GEO_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
+const MET_NO_DIRECT_URL = 'https://api.met.no/weatherapi/locationforecast/2.0/compact';
 
 let cachedOverview = null;
 let cachedOverviewAt = 0;
@@ -14,11 +15,19 @@ export function classifyWeatherRange({
   peakTemp = 25,
   rainPct = 0,
   precipitation = 0,
+  totalRainMm = 0,
   windKmh = 10,
   weatherCode = 0,
+  hasStormSymbol = false,
 }) {
-  const stormCodes = new Set([63, 65, 67, 80, 81, 82, 95, 96, 99]);
-  if (stormCodes.has(weatherCode) || rainPct >= 65 || precipitation >= 3) {
+  const stormCodes = new Set([63, 65, 67, 81, 82, 95, 96, 99]);
+  if (
+    hasStormSymbol ||
+    stormCodes.has(weatherCode) ||
+    precipitation >= 2 ||
+    totalRainMm >= 5 ||
+    (rainPct >= 75 && totalRainMm >= 2)
+  ) {
     return 'storm';
   }
   if (temp <= 13 && peakTemp <= 16) {
@@ -33,6 +42,26 @@ export function classifyWeatherRange({
   return 'warm';
 }
 
+function getJohannesburgDateAndHour(isoTimestamp) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Africa/Johannesburg',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      hour12: false,
+    }).formatToParts(new Date(isoTimestamp));
+    const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+    return {
+      dateStr: `${map.year}-${map.month}-${map.day}`,
+      hour: Number(map.hour) % 24,
+    };
+  } catch {
+    return { dateStr: '', hour: 12 };
+  }
+}
+
 function formatHour12(hour24) {
   if (hour24 === 0) return '12am';
   if (hour24 === 12) return '12pm';
@@ -43,13 +72,20 @@ function buildDetailLine({
   rangeId,
   peakTemp,
   peakHourLabel,
+  isTomorrowPeak = false,
+  temp,
   noonTemp,
   minTemp,
   rainPct,
+  totalRainMm = 0,
   windKmh,
 }) {
-  const highStr = `High ${peakTemp}° around ${peakHourLabel}`;
+  const dayPrefix = isTomorrowPeak ? 'Tomorrow high' : 'High';
+  const highStr = `${dayPrefix} ${peakTemp}° around ${peakHourLabel}`;
   if (rangeId === 'heatwave' || rangeId === 'warm') {
+    if (isTomorrowPeak && typeof temp === 'number') {
+      return `Now ${temp}° · ${highStr}`;
+    }
     const noonPart =
       typeof noonTemp === 'number' && noonTemp >= 26
         ? `${noonTemp}° by 12pm · hottest 12–4pm`
@@ -57,7 +93,11 @@ function buildDetailLine({
     return `${highStr} · ${noonPart}`;
   }
   if (rangeId === 'storm') {
-    return `${highStr} · ${rainPct}% rain · ${windKmh} km/h wind`;
+    const rainPart =
+      totalRainMm >= 1
+        ? `${Math.round(totalRainMm)} mm rain expected`
+        : `${rainPct}% heavy rain`;
+    return `${highStr} · ${rainPart} · ${windKmh} km/h wind`;
   }
   if (rangeId === 'wind_fire') {
     return `${highStr} · ${windKmh} km/h wind · keep clear of sparks`;
@@ -139,53 +179,81 @@ export async function searchLocationsOpenMeteo(query) {
   return merged;
 }
 
-function normalizeOpenMeteoForecast(loc, data) {
-  const cur = data.current || {};
-  const hourlyTimes = data.hourly?.time || [];
-  const hourlyTemps = data.hourly?.temperature_2m || [];
-  const hourlyRain = data.hourly?.precipitation_probability || [];
-  const hourlyWind = data.hourly?.wind_speed_10m || [];
-  const dailyMax = data.daily?.temperature_2m_max?.[0];
-  const dailyMin = data.daily?.temperature_2m_min?.[0];
+function normalizeMetNoForecast(loc, data) {
+  const series = data?.properties?.timeseries || [];
+  if (!series.length) return null;
 
-  const temp = Math.round(cur.temperature_2m ?? 25);
+  const nowMs = Date.now();
+  const upcoming = series.filter((entry) => {
+    const ts = new Date(entry.time).getTime();
+    return ts >= nowMs - 45 * 60 * 1000 && ts <= nowMs + 24 * 60 * 60 * 1000;
+  });
+  const window24h = upcoming.length ? upcoming : series.slice(0, 24);
+  const next12h = window24h.slice(0, 12);
+
+  const curEntry = window24h[0];
+  const cur = curEntry?.data?.instant?.details || {};
+  const todayDateStr = getJohannesburgDateAndHour(
+    curEntry?.time || new Date().toISOString()
+  ).dateStr;
+  const temp = Math.round(cur.air_temperature ?? 24);
+  const humidity = Math.round(cur.relative_humidity ?? 50);
+
   let rawMax = -999;
+  let rawMin = 999;
   let peakHour24 = 14;
+  let peakDateStr = todayDateStr;
   let noonTemp = null;
 
-  hourlyTemps.forEach((t, idx) => {
+  window24h.forEach((entry) => {
+    const t = entry?.data?.instant?.details?.air_temperature;
     if (typeof t !== 'number') return;
-    const iso = hourlyTimes[idx];
-    const parsedHour = iso ? Number(iso.slice(11, 13)) : idx;
-    if (parsedHour === 12) noonTemp = Math.round(t);
+    const { dateStr, hour: h } = getJohannesburgDateAndHour(entry.time);
+    if (h === 12 && noonTemp === null) noonTemp = Math.round(t);
     if (t > rawMax) {
       rawMax = t;
-      peakHour24 = Number.isFinite(parsedHour) ? parsedHour : idx;
+      peakHour24 = h;
+      peakDateStr = dateStr;
+    }
+    if (t < rawMin) {
+      rawMin = t;
     }
   });
 
-  const peakTemp = Math.round(
-    Math.max(
-      typeof dailyMax === 'number' ? dailyMax : -999,
-      rawMax > -999 ? rawMax : temp
-    )
-  );
-  const minTemp = typeof dailyMin === 'number' ? Math.round(dailyMin) : temp;
-  const peakHourLabel = formatHour12(peakHour24);
+  const isTomorrowPeak = Boolean(todayDateStr && peakDateStr && peakDateStr !== todayDateStr);
 
-  const maxRain = hourlyRain.length ? Math.max(...hourlyRain) : 0;
-  const maxWind = hourlyWind.length ? Math.max(...hourlyWind) : (cur.wind_speed_10m ?? 0);
-  const rainPct = Math.round(maxRain);
-  const windKmh = Math.round(Math.max(cur.wind_speed_10m ?? 0, maxWind));
-  const humidity = Math.round(cur.relative_humidity_2m ?? 50);
+  let maxHourlyMm = 0;
+  let totalRainMm = 0;
+  let maxWindMs = cur.wind_speed ?? 0;
+  let hasStormSymbol = false;
+
+  next12h.forEach((entry) => {
+    const w = entry?.data?.instant?.details?.wind_speed;
+    if (typeof w === 'number' && w > maxWindMs) maxWindMs = w;
+    const next1h = entry?.data?.next_1_hours;
+    const mm = next1h?.details?.precipitation_amount ?? 0;
+    const sym = next1h?.summary?.symbol_code || '';
+    if (mm > maxHourlyMm) maxHourlyMm = mm;
+    totalRainMm += mm;
+    if (sym.includes('heavyrain') || sym.includes('thunder')) {
+      hasStormSymbol = true;
+    }
+  });
+
+  const peakTemp = Math.round(rawMax > -999 ? rawMax : temp);
+  const minTemp = Math.round(rawMin < 999 ? rawMin : temp);
+  const peakHourLabel = formatHour12(peakHour24);
+  const windKmh = Math.round(maxWindMs * 3.6);
+  const rainPct = totalRainMm >= 2 ? 75 : totalRainMm >= 0.5 ? 35 : 0;
 
   const weatherRangeId = classifyWeatherRange({
     temp,
     peakTemp,
     rainPct,
-    precipitation: cur.precipitation ?? 0,
+    precipitation: maxHourlyMm,
+    totalRainMm,
     windKmh,
-    weatherCode: cur.weather_code ?? 0,
+    hasStormSymbol,
   });
   const range = WEATHER_RANGES[weatherRangeId];
 
@@ -210,9 +278,127 @@ function normalizeOpenMeteoForecast(loc, data) {
       rangeId: weatherRangeId,
       peakTemp,
       peakHourLabel,
+      isTomorrowPeak,
+      temp,
       noonTemp,
       minTemp,
       rainPct,
+      totalRainMm,
+      windKmh,
+    }),
+    isLive: true,
+    sourceLabel: 'MET Norway (Yr) Live',
+  };
+}
+
+function normalizeOpenMeteoForecast(loc, data) {
+  const cur = data.current || {};
+  const hourlyTimes = data.hourly?.time || [];
+  const hourlyTemps = data.hourly?.temperature_2m || [];
+  const hourlyRainProb = data.hourly?.precipitation_probability || [];
+  const hourlyRainMm = data.hourly?.precipitation || [];
+  const hourlyWind = data.hourly?.wind_speed_10m || [];
+  const hourlyCodes = data.hourly?.weather_code || [];
+
+  const curTimePrefix = typeof cur.time === 'string' ? cur.time.slice(0, 13) : '';
+  let startIdx = curTimePrefix
+    ? hourlyTimes.findIndex((t) => t.slice(0, 13) >= curTimePrefix)
+    : 0;
+  if (startIdx < 0) startIdx = 0;
+
+  const endIdx24 = Math.min(hourlyTimes.length, startIdx + 24);
+  const endIdx12 = Math.min(hourlyTimes.length, startIdx + 12);
+
+  const temp = Math.round(cur.temperature_2m ?? 25);
+  let rawMax = -999;
+  let rawMin = 999;
+  let peakHour24 = 14;
+  let peakDateStr = '';
+  let noonTemp = null;
+
+  for (let idx = startIdx; idx < endIdx24; idx += 1) {
+    const t = hourlyTemps[idx];
+    if (typeof t !== 'number') continue;
+    const iso = hourlyTimes[idx];
+    const parsedHour = iso ? Number(iso.slice(11, 13)) : idx % 24;
+    if (parsedHour === 12 && noonTemp === null) noonTemp = Math.round(t);
+    if (t > rawMax) {
+      rawMax = t;
+      peakHour24 = Number.isFinite(parsedHour) ? parsedHour : 14;
+      peakDateStr = iso ? iso.slice(0, 10) : '';
+    }
+    if (t < rawMin) {
+      rawMin = t;
+    }
+  }
+
+  const todayDateStr = curTimePrefix.slice(0, 10);
+  const isTomorrowPeak = Boolean(todayDateStr && peakDateStr && peakDateStr !== todayDateStr);
+
+  let maxRainProb = 0;
+  let maxHourlyMm = cur.precipitation ?? 0;
+  let totalRainMm = 0;
+  let maxWind = cur.wind_speed_10m ?? 0;
+  let severeCode = cur.weather_code ?? 0;
+  const stormCodes = new Set([63, 65, 67, 81, 82, 95, 96, 99]);
+
+  for (let idx = startIdx; idx < endIdx12; idx += 1) {
+    const p = hourlyRainProb[idx] ?? 0;
+    const mm = hourlyRainMm[idx] ?? 0;
+    const w = hourlyWind[idx] ?? 0;
+    const c = hourlyCodes[idx] ?? 0;
+    if (p > maxRainProb) maxRainProb = p;
+    if (mm > maxHourlyMm) maxHourlyMm = mm;
+    totalRainMm += mm;
+    if (w > maxWind) maxWind = w;
+    if (stormCodes.has(c)) severeCode = c;
+  }
+
+  const peakTemp = Math.round(rawMax > -999 ? rawMax : temp);
+  const minTemp = Math.round(rawMin < 999 ? rawMin : temp);
+  const peakHourLabel = formatHour12(peakHour24);
+  const rainPct = Math.round(maxRainProb);
+  const windKmh = Math.round(maxWind);
+  const humidity = Math.round(cur.relative_humidity_2m ?? 50);
+
+  const weatherRangeId = classifyWeatherRange({
+    temp,
+    peakTemp,
+    rainPct,
+    precipitation: maxHourlyMm,
+    totalRainMm,
+    windKmh,
+    weatherCode: severeCode,
+  });
+  const range = WEATHER_RANGES[weatherRangeId];
+
+  return {
+    cityName: loc.name,
+    city: loc.city,
+    province: loc.province,
+    lat: loc.lat,
+    lon: loc.lon,
+    temp,
+    humidity,
+    peakTemp,
+    peakHourLabel,
+    noonTemp,
+    minTemp,
+    rainPct,
+    windKmh,
+    weatherRangeId,
+    badge: range.badge,
+    headline: range.headline,
+    detailLine: buildDetailLine({
+      rangeId: weatherRangeId,
+      peakTemp,
+      peakHourLabel,
+      isTomorrowPeak,
+      temp,
+      noonTemp,
+      minTemp,
+      rainPct,
+      totalRainMm,
       windKmh,
     }),
     isLive: true,
@@ -220,8 +406,38 @@ function normalizeOpenMeteoForecast(loc, data) {
   };
 }
 
+async function fetchMetNoForecast(target) {
+  try {
+    const apiRes = await fetch(
+      `/api/weather?lat=${encodeURIComponent(target.lat)}&lon=${encodeURIComponent(target.lon)}`
+    );
+    if (apiRes.ok) {
+      const json = await apiRes.json();
+      const parsed = normalizeMetNoForecast(target, json);
+      if (parsed) return parsed;
+    }
+  } catch {
+    // Fall back to direct CORS-enabled MET Norway endpoint if backend proxy isn't active
+  }
+
+  try {
+    const directRes = await fetch(
+      `${MET_NO_DIRECT_URL}?lat=${target.lat.toFixed(4)}&lon=${target.lon.toFixed(4)}`
+    );
+    if (directRes.ok) {
+      const json = await directRes.json();
+      const parsed = normalizeMetNoForecast(target, json);
+      if (parsed) return parsed;
+    }
+  } catch {
+    // Fall through to Open-Meteo
+  }
+
+  return null;
+}
+
 /**
- * Fetches live Open-Meteo weather for a location string or geocoded location object.
+ * Fetches live weather (MET Norway / Yr primary for SA accuracy, Open-Meteo fallback).
  */
 export async function fetchSawsCityWeather(locationInput) {
   let target =
@@ -241,11 +457,16 @@ export async function fetchSawsCityWeather(locationInput) {
     target = matches[0];
   }
 
+  const metForecast = await fetchMetNoForecast(target);
+  if (metForecast) {
+    return metForecast;
+  }
+
   const url =
     `${FORECAST_URL}?latitude=${target.lat}&longitude=${target.lon}` +
-    `&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m` +
-    `&hourly=temperature_2m,precipitation_probability,wind_speed_10m` +
-    `&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto`;
+    `&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m` +
+    `&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m` +
+    `&forecast_days=2&timezone=Africa%2FJohannesburg`;
 
   const res = await fetch(url);
   if (!res.ok) {
@@ -269,8 +490,8 @@ export async function fetchSouthAfricaLiveOverview() {
   const url =
     `${FORECAST_URL}?latitude=${lats}&longitude=${lons}` +
     `&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m` +
-    `&hourly=temperature_2m,precipitation_probability,wind_speed_10m` +
-    `&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=Africa%2FJohannesburg`;
+    `&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m` +
+    `&forecast_days=2&timezone=Africa%2FJohannesburg`;
 
   const res = await fetch(url);
   if (!res.ok) throw new Error('Overview fetch failed');

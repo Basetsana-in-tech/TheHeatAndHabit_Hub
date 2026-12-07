@@ -7,7 +7,7 @@ import { translateToSouthAfricanLanguage } from './translationApi';
  * 2. Falls back cleanly to a smart SA draft + translation API
  */
 export async function generateAiCheckupMessage({
-  recipientName = 'Friend',
+  recipientName = '',
   senderName = '',
   location = 'South Africa',
   weatherData,
@@ -16,7 +16,7 @@ export async function generateAiCheckupMessage({
   extraNote = '',
 }) {
   const range = WEATHER_RANGES[weatherData?.weatherRangeId || 'warm'] || WEATHER_RANGES.warm;
-  const recipient = recipientName.trim() || 'Friend';
+  const recipient = recipientName.trim();
   const extra = extraNote.trim();
 
   // 1. Secure server-side AI proxy (/api/ai-message)
@@ -63,7 +63,7 @@ export async function generateAiCheckupMessage({
 
   const translated = await translateToSouthAfricanLanguage(englishDraft, language);
 
-  if (translated.source.includes('offline fallback')) {
+  if (translated.source.includes('could not translate offline')) {
     const nativeText = buildNativeOfflineFallback({
       langMeta,
       recipient,
@@ -79,54 +79,56 @@ export async function generateAiCheckupMessage({
 
 function buildNativeOfflineFallback({ langMeta, recipient, location, rangeId, extra }) {
   const city = (location || 'there').split(',')[0];
+  const greet = recipient ? `${langMeta.greeting} ${recipient},` : `${langMeta.greeting},`;
   const extraPart = extra ? ` ${extra}` : '';
   if (langMeta.code === 'xh') {
     const tip =
       rangeId === 'storm'
         ? `Kukho imvula enkulu e${city} namhlanje. Hlala endlwini ukhuseleke.`
         : `Kushushu kakhulu e${city} namhlanje. Nceda usele amanzi rhoqo uphumle emthunzini.`;
-    return `Molo ${recipient}, ${tip}${extraPart} ${langMeta.closing}`.trim();
+    return `${greet} ${tip}${extraPart} ${langMeta.closing}`.trim();
   }
   if (langMeta.code === 'zu') {
     const tip =
       rangeId === 'storm'
         ? `Kunesiphepho e${city} namuhla. Hlala endlini uphephe.`
         : `Kuyashisa kakhulu e${city} namuhla. Sicela uphuze amanzi njalo uphumule emthunzini.`;
-    return `Sawubona ${recipient}, ${tip}${extraPart} ${langMeta.closing}`.trim();
+    return `${greet} ${tip}${extraPart} ${langMeta.closing}`.trim();
   }
   if (langMeta.code === 'af') {
     const tip =
       rangeId === 'storm'
         ? `Daar is swaar reën in ${city} vandag. Bly asseblief veilig binnenshuis.`
         : `Dit is baie warm in ${city} vandag. Drink asseblief gereeld water en rus in die koelte.`;
-    return `Hallo ${recipient}, ${tip}${extraPart} ${langMeta.closing}`.trim();
+    return `${greet} ${tip}${extraPart} ${langMeta.closing}`.trim();
   }
-  return `${langMeta.greeting} ${recipient}, thinking of you in ${city} today.${extraPart} ${langMeta.closing}`.trim();
+  return `${greet} thinking of you in ${city} today.${extraPart} ${langMeta.closing}`.trim();
 }
 
 function buildEnglishDraft({ recipient, location, rangeId, temp, tone, extra }) {
   const city = (location || 'there').split(',')[0];
+  const hello = recipient ? `Hello ${recipient},` : 'Hello,';
 
   const tipsByWeather = {
     heatwave: {
-      Warm: `Hello ${recipient}, I saw the weather in ${city} (${temp ? `${temp} degrees ` : ''}today) and I was thinking of you. Please sip water every hour and rest in the coolest room from 12 to 4.`,
-      Short: `Hello ${recipient}, hot day in ${city}! Sip water often and stay in the shade from 12 to 4.`,
+      Warm: `${hello} I saw the weather in ${city} (${temp ? `${temp} degrees ` : ''}today) and I was thinking of you. Please sip water every hour and rest in the coolest room from 12 to 4.`,
+      Short: `${hello} hot day in ${city}! Sip water often and stay in the shade from 12 to 4.`,
     },
     storm: {
-      Warm: `Hello ${recipient}, I saw the storm warning for ${city} and wanted to check on you. Please stay indoors away from windows and avoid any flooded roads.`,
-      Short: `Hello ${recipient}, storm alert in ${city}. Stay inside away from windows and avoid flooded roads.`,
+      Warm: `${hello} I saw the storm warning for ${city} and wanted to check on you. Please stay indoors away from windows and avoid any flooded roads.`,
+      Short: `${hello} storm alert in ${city}. Stay inside away from windows and avoid flooded roads.`,
     },
     wind_fire: {
-      Warm: `Hello ${recipient}, strong winds are blowing in ${city} today, so I am checking in. Please secure loose items outside and stay clear of open fires or power lines.`,
-      Short: `Hello ${recipient}, very windy in ${city}. Secure loose items and avoid open fires today.`,
+      Warm: `${hello} strong winds are blowing in ${city} today, so I am checking in. Please secure loose items outside and stay clear of open fires or power lines.`,
+      Short: `${hello} very windy in ${city}. Secure loose items and avoid open fires today.`,
     },
     cold: {
-      Warm: `Hello ${recipient}, I saw how cold it is in ${city} today and thought of you. Please dress in warm layers and keep fresh air flowing if using a heater.`,
-      Short: `Hello ${recipient}, cold snap in ${city}! Dress in layers and keep fresh air flowing with heaters.`,
+      Warm: `${hello} I saw how cold it is in ${city} today and thought of you. Please dress in warm layers and keep fresh air flowing if using a heater.`,
+      Short: `${hello} cold snap in ${city}! Dress in layers and keep fresh air flowing with heaters.`,
     },
     warm: {
-      Warm: `Hello ${recipient}, thinking of you in ${city} today. It is warm and sunny, so please carry water and wear a hat if you go outside.`,
-      Short: `Hello ${recipient}, warm and sunny in ${city}. Carry water and stay in the shade today.`,
+      Warm: `${hello} thinking of you in ${city} today. It is warm and sunny, so please carry water and wear a hat if you go outside.`,
+      Short: `${hello} warm and sunny in ${city}. Carry water and stay in the shade today.`,
     },
   };
 
