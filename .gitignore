@@ -1,0 +1,40 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Environment & Secrets (never commit!)
+.env
+.env.*
+!.env.example
+
+# Build & Dependencies
+node_modules
+dist
+dist-ssr
+*.local
+.wrangler
+
+# Nested Python subproject artifacts
+climate_cooling_hub/venv/
+climate_cooling_hub/__pycache__/
+**/__pycache__/
+*.py[cod]
+*.db-journal
+climate_cooling_hub/exports/*.csv
+climate_cooling_hub/exports/*.xlsx
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

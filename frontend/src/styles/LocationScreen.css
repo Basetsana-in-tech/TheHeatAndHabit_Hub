@@ -1,0 +1,471 @@
+.location-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 2rem;
+}
+
+.location-brand__name {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+
+.location-hero {
+  font-size: 2.1rem;
+  font-weight: 800;
+  line-height: 1.12;
+  text-align: center;
+  margin-bottom: 1.85rem;
+}
+
+.location-hero__brand {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--forest-green);
+  margin-bottom: 0.35rem;
+}
+
+.location-form {
+  position: relative;
+  margin-bottom: 0.95rem;
+}
+
+.location-label {
+  display: block;
+  text-align: center;
+  font-size: 0.96rem;
+  font-weight: 700;
+  margin-bottom: 0.7rem;
+  color: var(--ink);
+}
+
+.location-select-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55rem;
+  margin-bottom: 0.65rem;
+}
+
+.location-select-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.location-select-caption {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+  padding-left: 0.2rem;
+}
+
+.location-select {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  padding: 0.68rem 0.75rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink);
+  outline: none;
+  cursor: pointer;
+}
+
+.location-select:focus {
+  border-color: var(--forest-green);
+}
+
+.location-input-box {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  background: var(--surface);
+  border: 1.5px solid var(--border-input);
+  border-radius: 16px;
+  padding: 0.88rem 1rem;
+  margin-bottom: 0.85rem;
+}
+
+.location-input-box__icon {
+  flex-shrink: 0;
+}
+
+.location-input {
+  border: none;
+  outline: none;
+  width: 100%;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--ink);
+  background: transparent;
+}
+
+.location-dropdown-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.15rem;
+  flex-shrink: 0;
+}
+
+.location-error {
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-align: center;
+  color: #C2410C;
+  margin: -0.35rem 0 0.7rem;
+}
+
+.watchlist-card__loading {
+  font-size: 0.86rem;
+  color: var(--ink-muted);
+  padding: 0.6rem 0;
+}
+
+.location-suggestions {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 5.5rem;
+  max-height: 280px;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  box-shadow: 0 12px 26px rgba(17, 36, 25, 0.14);
+  z-index: 20;
+  padding: 0.4rem;
+}
+
+.province-group + .province-group {
+  margin-top: 0.25rem;
+}
+
+.province-group__header {
+  width: 100%;
+  border: none;
+  background: #F4F7F3;
+  border-radius: 10px;
+  padding: 0.55rem 0.72rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.province-group__header--open {
+  background: #E5F3E8;
+  color: var(--forest-green);
+}
+
+.province-group__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.province-group__count {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.province-group__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.5rem 0.35rem 0.35rem;
+}
+
+.province-place-item {
+  border: 1px solid var(--border-soft);
+  background: var(--surface);
+  border-radius: 999px;
+  padding: 0.32rem 0.72rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.province-place-item:hover {
+  border-color: var(--forest-green);
+  background: #F4F7F3;
+}
+
+.province-place-item--active {
+  background: var(--forest-dark);
+  color: #FFFFFF;
+  border-color: var(--forest-dark);
+}
+
+.location-suggestion-item {
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink);
+  display: flex;
+  justify-content: space-between;
+}
+
+.location-suggestion-item:hover {
+  background: #F4F7F3;
+}
+
+.location-suggestion-item__province {
+  color: var(--ink-subtle);
+  font-weight: 500;
+}
+
+.alerts-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.65rem;
+}
+
+.alerts-row__label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  margin-right: 0.1rem;
+}
+
+.alert-chip {
+  border-radius: 999px;
+  padding: 0.34rem 0.72rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+}
+
+.alert-chip__temp {
+  opacity: 0.85;
+}
+
+/* Brighter SAWS Watchlist Card */
+.watchlist-card {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F1FBF3 100%);
+  border: 1.5px solid #BFE3C7;
+  border-radius: 22px;
+  padding: 1.15rem 1.15rem 1rem;
+  box-shadow: 0 10px 28px rgba(30, 107, 71, 0.08);
+  margin-bottom: 1rem;
+}
+
+.watchlist-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.8rem;
+}
+
+.watchlist-card__title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.watchlist-card__live-pill {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--forest-green);
+  background: #DCFCE7;
+  padding: 0.2rem 0.52rem;
+  border-radius: 999px;
+}
+
+.watchlist-card__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.watchlist-row {
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+  padding: 0.65rem 0.85rem;
+}
+
+.watchlist-row__region {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.watchlist-row__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.watchlist-row__badge {
+  font-size: 0.8rem;
+  font-weight: 800;
+  padding: 0.24rem 0.62rem;
+  border-radius: 999px;
+}
+
+.watchlist-card__footer {
+  font-size: 0.75rem;
+  color: #4E6B59;
+  font-weight: 500;
+  margin-top: 0.8rem;
+}
+
+/* Weather themes */
+.theme--heatwave {
+  background: #FFF2DF;
+  border: 1px solid #FBD3A2;
+  color: #C2410C;
+}
+.theme--heatwave .watchlist-row__dot {
+  background: #F97316;
+  box-shadow: 0 0 0 3px #FFDFBA;
+}
+.theme--heatwave .watchlist-row__badge {
+  background: #FFDFBA;
+  color: #C2410C;
+}
+
+.theme--storm {
+  background: #E4F4FB;
+  border: 1px solid #B5E0F5;
+  color: #0369A1;
+}
+.theme--storm .watchlist-row__dot {
+  background: #0284C7;
+  box-shadow: 0 0 0 3px #CCEBFB;
+}
+.theme--storm .watchlist-row__badge {
+  background: #CCEBFB;
+  color: #0369A1;
+}
+
+.theme--wind_fire {
+  background: #FFF7DF;
+  border: 1px solid #F7DF9C;
+  color: #B45309;
+}
+.theme--wind_fire .watchlist-row__dot {
+  background: #D97706;
+  box-shadow: 0 0 0 3px #FDEEB8;
+}
+.theme--wind_fire .watchlist-row__badge {
+  background: #FDEEB8;
+  color: #B45309;
+}
+
+.theme--cold {
+  background: #EAF2FA;
+  border: 1px solid #C5DCF0;
+  color: #1D4ED8;
+}
+.theme--cold .watchlist-row__dot {
+  background: #2563EB;
+  box-shadow: 0 0 0 3px #D8E9F8;
+}
+.theme--cold .watchlist-row__badge {
+  background: #D8E9F8;
+  color: #1D4ED8;
+}
+
+.theme--warm {
+  background: #F4FBE9;
+  border: 1px solid #CDE8A8;
+  color: #4D7C0F;
+}
+.theme--warm .watchlist-row__dot {
+  background: #65A30D;
+  box-shadow: 0 0 0 3px #E3F5C8;
+}
+.theme--warm .watchlist-row__badge {
+  background: #E3F5C8;
+  color: #4D7C0F;
+}
+
+/* Recent Check-Ins Card */
+.checkins-card {
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  border-radius: 18px;
+  padding: 0.95rem 1.1rem;
+}
+
+.checkins-card__title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  margin-bottom: 0.55rem;
+}
+
+.checkins-card__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.checkin-item {
+  border: none;
+  background: #F7FAF7;
+  border-radius: 12px;
+  padding: 0.55rem 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+}
+
+.checkin-item__name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.checkin-item__status {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--ink-subtle);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+.checkin-item__status--opened {
+  color: #4B6B58;
+}
+
+.checkin-item__status--hugged {
+  color: var(--forest-green);
+}

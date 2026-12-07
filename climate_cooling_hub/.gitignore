@@ -1,0 +1,37 @@
+# ==============================================================================
+# Python & Environment Git Ignore
+# ==============================================================================
+
+# Virtual Environment (NEVER push local binary environments to GitHub)
+venv/
+env/
+.env
+.venv/
+ENV/
+
+# Python bytecode and cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyd
+
+# Export files generated dynamically
+exports/*.csv
+exports/*.xls
+exports/*.xlsx
+!exports/.gitkeep
+
+# Local SQLite databases (reproducible from sql/ scripts)
+*.db-journal
+*.sqlite3-journal
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE and Editor configurations
+.vscode/
+.idea/
+*.swp
+*.swo
