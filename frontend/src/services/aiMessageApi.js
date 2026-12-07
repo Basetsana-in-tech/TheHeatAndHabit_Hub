@@ -77,32 +77,80 @@ export async function generateAiCheckupMessage({
   return translated;
 }
 
+const NATIVE_TEMPLATES = {
+  xh: {
+    storm: (c) => `Kukho imvula enkulu e${c} namhlanje. Hlala endlwini ukhuseleke.`,
+    cold: (c) => `Kuyabanda e${c} namhlanje. Nxiba impahla efudumeleyo uze uphumle endlwini.`,
+    wind_fire: (c) => `Umoya uvuthuza kakhulu e${c} namhlanje. Lumka ungabi kufutshane nomlilo.`,
+    warm: (c) => `Kushushu e${c} namhlanje. Nceda usele amanzi rhoqo uphumle emthunzini.`,
+  },
+  zu: {
+    storm: (c) => `Kunesiphepho e${c} namuhla. Sicela uhlale endlini uphephe.`,
+    cold: (c) => `Kuyabanda e${c} namuhla. Gqoka okufudumele uhlale endlini.`,
+    wind_fire: (c) => `Kunomoya omkhulu e${c} namuhla. Qaphela umlilo nezinto ezingaphephuka.`,
+    warm: (c) => `Kuyashisa e${c} namuhla. Sicela uphuze amanzi njalo uphumule emthunzini.`,
+  },
+  st: {
+    storm: (c) => `Ho na le sefefo le pula e matla ${c} kajeno. Ka kopo dula ka tlung o bolokehe.`,
+    cold: (c) => `Ho bata haholo ${c} kajeno. Apara tse futhumetseng o dule o futhumetse.`,
+    wind_fire: (c) => `Moya o matla o a foka ${c} kajeno. Hlokomela mollo le dithole.`,
+    warm: (c) => `Ho chesa ${c} kajeno. Ka kopo nwa metsi hangata mme o phomole moriting.`,
+  },
+  tn: {
+    storm: (c) => `Go na le pula e tona le sefefo kwa ${c} gompieno. Tsweetswee nna mo teng ga ntlo.`,
+    cold: (c) => `Go tsididi kwa ${c} gompieno. Apesa diaparo tse di bothitho o bolokege.`,
+    wind_fire: (c) => `Phefo e maatla e a foka kwa ${c} gompieno. Tlhokomela molelo mo ntle.`,
+    warm: (c) => `Go mogote kwa ${c} gompieno. Tsweetswee nwa metsi kgapetsakgapetsa o ikhutse mo moriting.`,
+  },
+  af: {
+    storm: (c) => `Daar is swaar reën en storms in ${c} vandag. Bly asseblief veilig binnenshuis.`,
+    cold: (c) => `Dit is baie koud in ${c} vandag. Trek warm aan en bly veilig binnenshuis.`,
+    wind_fire: (c) => `Sterk wind waai vandag in ${c}. Beveilig los goed en bly weg van oop vure.`,
+    warm: (c) => `Dit is warm in ${c} vandag. Drink asseblief gereeld water en rus in die koelte.`,
+  },
+  nso: {
+    storm: (c) => `Go na le pula ye kgolo le ledimo kua ${c} lehono. Hle dula ka ntlong o bolokege.`,
+    cold: (c) => `Go tonya kudu kua ${c} lehono. Apara tše di ruthetšego o dule o bolokegile.`,
+    wind_fire: (c) => `Phefo ye maatla e a foka kua ${c} lehono. Hlokomela mollo ka ntle.`,
+    warm: (c) => `Go a fiša kua ${c} lehono. Hle nwa meetse gantši gomme o khutše moriting.`,
+  },
+  ts: {
+    storm: (c) => `Ku na ni mpfula leyikulu e${c} namuntlha. Ndzi kombela u tshama endlwini u hlayiseka.`,
+    cold: (c) => `Ka titimela e${c} namuntlha. Ambala swiambalo leswi kufumelaka u hlayiseka.`,
+    wind_fire: (c) => `Moya wa hunga swinene e${c} namuntlha. Tivonele eka ndzilo handle.`,
+    warm: (c) => `Ka hisa e${c} namuntlha. Ndzi kombela u nwa mati minkarhi hinkwayo u wisa endzhutini.`,
+  },
+  ve: {
+    storm: (c) => `Hu na mvula khulu ngei ${c} ṋamusi. Ndi khou humbela uri ni dzule nḓuni ni tsireledzee.`,
+    cold: (c) => `Hu a rothola ngei ${c} ṋamusi. Ambarani zwi futhumelaho ni dzule ni tshi tsireledzea.`,
+    wind_fire: (c) => `Hu na muya muhulu ngei ${c} ṋamusi. Thanielani mulilo nnḓa.`,
+    warm: (c) => `Hu a fhisa ngei ${c} ṋamusi. Ndi khou humbela uri ni nwe maḓi tshifhinga tshoṱhe ni awele murunzini.`,
+  },
+  ss: {
+    storm: (c) => `Kunemvula lenkhulu e${c} lamuhla. Sicela uhlale endlini uphephe.`,
+    cold: (c) => `Kuyabanda e${c} lamuhla. Gcoka lokufutfumele uhlale uphephile.`,
+    wind_fire: (c) => `Kunemoya lomkhulu e${c} lamuhla. Caphela umlilo ngaphandle.`,
+    warm: (c) => `Kuyashisa e${c} lamuhla. Sicela unatse emanti njalo uphumule emtfuntini.`,
+  },
+  nr: {
+    storm: (c) => `Kunezulu elikhulu e${c} namhlanjesi. Ngibawa uhlale ngendlini uvikeleke.`,
+    cold: (c) => `Kuyakhaza e${c} namhlanjesi. Yembatha okufuthumalako uhlale uvikelekile.`,
+    wind_fire: (c) => `Kunomoya omkhulu e${c} namhlanjesi. Yelela umlilo ngaphandle.`,
+    warm: (c) => `Kuyatjhisa e${c} namhlanjesi. Ngibawa usele amanzi qobe uphumule emthunzini.`,
+  },
+};
+
 function buildNativeOfflineFallback({ langMeta, recipient, location, rangeId, extra }) {
   const city = (location || 'there').split(',')[0];
   const greet = recipient ? `${langMeta.greeting} ${recipient},` : `${langMeta.greeting},`;
   const extraPart = extra ? ` ${extra}` : '';
-  if (langMeta.code === 'xh') {
-    const tip =
-      rangeId === 'storm'
-        ? `Kukho imvula enkulu e${city} namhlanje. Hlala endlwini ukhuseleke.`
-        : `Kushushu kakhulu e${city} namhlanje. Nceda usele amanzi rhoqo uphumle emthunzini.`;
-    return `${greet} ${tip}${extraPart} ${langMeta.closing}`.trim();
-  }
-  if (langMeta.code === 'zu') {
-    const tip =
-      rangeId === 'storm'
-        ? `Kunesiphepho e${city} namuhla. Hlala endlini uphephe.`
-        : `Kuyashisa kakhulu e${city} namuhla. Sicela uphuze amanzi njalo uphumule emthunzini.`;
-    return `${greet} ${tip}${extraPart} ${langMeta.closing}`.trim();
-  }
-  if (langMeta.code === 'af') {
-    const tip =
-      rangeId === 'storm'
-        ? `Daar is swaar reën in ${city} vandag. Bly asseblief veilig binnenshuis.`
-        : `Dit is baie warm in ${city} vandag. Drink asseblief gereeld water en rus in die koelte.`;
-    return `${greet} ${tip}${extraPart} ${langMeta.closing}`.trim();
-  }
-  return `${greet} thinking of you in ${city} today.${extraPart} ${langMeta.closing}`.trim();
+  const langSet = NATIVE_TEMPLATES[langMeta.code];
+  const templateKey =
+    rangeId === 'storm' || rangeId === 'cold' || rangeId === 'wind_fire' ? rangeId : 'warm';
+  const tip = langSet
+    ? langSet[templateKey](city)
+    : `Thinking of you in ${city} today.`;
+  return `${greet} ${tip}${extraPart} ${langMeta.closing}`.trim();
 }
 
 function buildEnglishDraft({ recipient, location, rangeId, temp, tone, extra }) {

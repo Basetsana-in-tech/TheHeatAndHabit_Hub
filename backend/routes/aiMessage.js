@@ -1,3 +1,5 @@
+import { callGemini } from './geminiClient.js';
+
 const ALLOWED_LANGUAGES = new Set([
   'isiXhosa',
   'English',
@@ -57,30 +59,18 @@ export async function handleAiMessage(body = {}, env = {}) {
     .join('\n');
 
   try {
-    const apiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.7, maxOutputTokens: 220 },
-        }),
-      }
-    );
+    const result = await callGemini(geminiKey, {
+      systemPrompt,
+      userPrompt: prompt,
+      temperature: 0.7,
+      maxOutputTokens: 220,
+    });
 
-    if (!apiRes.ok) {
-      return { status: 502, body: { error: 'Upstream AI call failed' } };
+    if (!result.ok) {
+      return { status: 502, body: { error: `${result.error} (${result.status})` } };
     }
 
-    const json = await apiRes.json();
-    const text = json?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-    if (!text) {
-      return { status: 502, body: { error: 'Empty AI response' } };
-    }
-
-    return { status: 200, body: { text, source: `Google Gemini API (${language})` } };
+    return { status: 200, body: { text: result.text, source: `Google Gemini API (${language})` } };
   } catch {
     return { status: 500, body: { error: 'Server error' } };
   }
