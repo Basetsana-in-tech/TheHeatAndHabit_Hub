@@ -16,12 +16,15 @@ create table if not exists public.hug_links (
   expires_at timestamptz not null default (now() + interval '48 hours')
 );
 alter table public.hug_links enable row level security;
--- Allow creating a temporary 48h message link
+-- Allow creating a temporary 48h message link (enforces slug format & 49h max expiry)
 drop policy if exists "Allow temporary hug link insert" on public.hug_links;
 create policy "Allow temporary hug link insert" on public.hug_links for
 insert with check (
-    char_length(message) <= 500
-    and char_length(slug) <= 120
+    char_length(message) between 1 and 500
+    and char_length(slug) between 24 and 120
+    and slug ~ '^[A-Za-z0-9]+-weatherpal-to-[A-Za-z0-9]+-xtheheatandhabit-[a-z0-9]{6,16}$'
+    and expires_at > now()
+    and expires_at <= now() + interval '49 hours'
   );
 -- Block direct table reads & updates so nobody can list/dump or edit messages
 drop policy if exists "Deny direct select" on public.hug_links;
@@ -61,7 +64,8 @@ select h.slug,
   h.hugged_back,
   h.hugged_back_at
 from public.hug_links h
-where h.slug = any(p_slugs)
+where cardinality(p_slugs) <= 25
+  and h.slug = any(p_slugs)
   and h.expires_at > now();
 $$;
 create or replace function public.mark_hug_opened(p_slug text) returns void language sql security definer

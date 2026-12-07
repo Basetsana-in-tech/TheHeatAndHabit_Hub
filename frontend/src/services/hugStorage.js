@@ -57,7 +57,7 @@ function makeShortCode(len = 6) {
 export function buildFriendlySlug(senderName, recipientName) {
   const from = cleanNamePart(senderName, 'Friend');
   const to = cleanNamePart(recipientName, 'LovedOne');
-  const code = makeShortCode(6);
+  const code = makeShortCode(8);
   return `${from}-weatherpal-to-${to}-xtheheatandhabit-${code}`;
 }
 

@@ -2,6 +2,8 @@
 
 South African weather check-in app that turns live forecasts into caring, multilingual check-up links for loved ones.
 
+**Live app:** https://theheatandhabit-hub.pages.dev/
+
 ## Folder Structure
 
 - `frontend/` — HTML, CSS, and React UI (`index.html`, `public/`, `src/styles/`, `src/pages/`, `src/components/`, `src/data/`, `src/services/`)
