@@ -12,7 +12,7 @@ export async function generateAiCheckupMessage({
   location = 'South Africa',
   weatherData,
   language = 'English',
-  tone = 'Warm',
+  tone = 'Short',
   extraNote = '',
 }) {
   const range = WEATHER_RANGES[weatherData?.weatherRangeId || 'warm'] || WEATHER_RANGES.warm;
@@ -64,12 +64,20 @@ export async function generateAiCheckupMessage({
   const translated = await translateToSouthAfricanLanguage(englishDraft, language);
 
   if (translated.source.includes('could not translate offline')) {
+    let translatedNote = extra;
+    if (extra) {
+      const noteRes = await translateToSouthAfricanLanguage(extra, language);
+      if (!noteRes.source.includes('could not translate offline')) {
+        translatedNote = noteRes.text;
+      }
+    }
     const nativeText = buildNativeOfflineFallback({
       langMeta,
       recipient,
       location,
       rangeId: range.id,
-      extra,
+      tone,
+      extra: translatedNote,
     });
     return { text: nativeText, source: `Built-in ${language} phrase` };
   }
@@ -140,17 +148,25 @@ const NATIVE_TEMPLATES = {
   },
 };
 
-function buildNativeOfflineFallback({ langMeta, recipient, location, rangeId, extra }) {
+function buildNativeOfflineFallback({ langMeta, recipient, location, rangeId, tone, extra }) {
   const city = (location || 'there').split(',')[0];
   const greet = recipient ? `${langMeta.greeting} ${recipient},` : `${langMeta.greeting},`;
-  const extraPart = extra ? ` ${extra}` : '';
   const langSet = NATIVE_TEMPLATES[langMeta.code];
   const templateKey =
     rangeId === 'storm' || rangeId === 'cold' || rangeId === 'wind_fire' ? rangeId : 'warm';
-  const tip = langSet
+  const weatherTip = langSet
     ? langSet[templateKey](city)
     : `Thinking of you in ${city} today.`;
-  return `${greet} ${tip}${extraPart} ${langMeta.closing}`.trim();
+
+  if (extra) {
+    const cleanExtra = extra.endsWith('.') || extra.endsWith('!') ? extra : `${extra}.`;
+    if (tone === 'Short') {
+      return `${greet} ${cleanExtra} ${langMeta.closing}`.trim();
+    }
+    return `${greet} ${cleanExtra} ${weatherTip} ${langMeta.closing}`.trim();
+  }
+
+  return `${greet} ${weatherTip} ${langMeta.closing}`.trim();
 }
 
 function buildEnglishDraft({ recipient, location, rangeId, temp, tone, extra }) {
@@ -159,31 +175,39 @@ function buildEnglishDraft({ recipient, location, rangeId, temp, tone, extra }) 
 
   const tipsByWeather = {
     heatwave: {
-      Warm: `${hello} I saw the weather in ${city} (${temp ? `${temp} degrees ` : ''}today) and I was thinking of you. Please sip water every hour and rest in the coolest room from 12 to 4.`,
-      Short: `${hello} hot day in ${city}! Sip water often and stay in the shade from 12 to 4.`,
+      Short: `Hot day in ${city}! Sip water often and stay in the shade from 12 to 4.`,
+      Long: `I checked the weather in ${city} (${temp ? `${temp} degrees ` : ''}today) and wanted to check on you. Please drink water regularly and rest indoors or in the shade between 12 and 4.`,
     },
     storm: {
-      Warm: `${hello} I saw the storm warning for ${city} and wanted to check on you. Please stay indoors away from windows and avoid any flooded roads.`,
-      Short: `${hello} storm alert in ${city}. Stay inside away from windows and avoid flooded roads.`,
+      Short: `Storm alert in ${city}. Stay indoors away from windows and flooded roads.`,
+      Long: `I saw the storm warning for ${city} and wanted to check on you. Please stay safe inside away from windows and avoid any flooded roads.`,
     },
     wind_fire: {
-      Warm: `${hello} strong winds are blowing in ${city} today, so I am checking in. Please secure loose items outside and stay clear of open fires or power lines.`,
-      Short: `${hello} very windy in ${city}. Secure loose items and avoid open fires today.`,
+      Short: `Strong winds in ${city} today. Secure loose items and stay clear of fires.`,
+      Long: `Strong winds are blowing in ${city} today, so I am checking in. Please secure loose items outside and stay clear of open fires or power lines.`,
     },
     cold: {
-      Warm: `${hello} I saw how cold it is in ${city} today and thought of you. Please dress in warm layers and keep fresh air flowing if using a heater.`,
-      Short: `${hello} cold snap in ${city}! Dress in layers and keep fresh air flowing with heaters.`,
+      Short: `Very cold in ${city} today. Dress warmly and keep fresh air flowing with heaters.`,
+      Long: `I saw how cold it is in ${city} today and thought of you. Please dress in warm layers and keep fresh air flowing if using a heater.`,
     },
     warm: {
-      Warm: `${hello} thinking of you in ${city} today. It is warm and sunny, so please carry water and wear a hat if you go outside.`,
-      Short: `${hello} warm and sunny in ${city}. Carry water and stay in the shade today.`,
+      Short: `Warm and sunny in ${city}. Carry water and stay in the shade today.`,
+      Long: `Thinking of you in ${city} today. It is warm and sunny, so please carry water and wear a hat if you go outside.`,
     },
   };
 
   const weatherSet = tipsByWeather[rangeId] || tipsByWeather.warm;
-  const core = weatherSet[tone] || weatherSet.Warm;
-  const extraPart = extra ? ` ${extra.endsWith('.') || extra.endsWith('!') ? extra : `${extra}.`}` : '';
-  const signOff = tone === 'Short' ? '' : ' Thinking of you.';
+  const lengthKey = tone === 'Long' ? 'Long' : 'Short';
+  const weatherCore = weatherSet[lengthKey];
 
-  return `${core}${extraPart}${signOff}`.trim();
+  if (extra) {
+    const cleanExtra = extra.endsWith('.') || extra.endsWith('!') ? extra : `${extra}.`;
+    if (lengthKey === 'Short') {
+      return `${hello} ${cleanExtra} (${city} weather: ${weatherCore})`.trim();
+    }
+    return `${hello} ${cleanExtra} ${weatherCore} Thinking of you.`.trim();
+  }
+
+  const signOff = lengthKey === 'Short' ? '' : ' Thinking of you.';
+  return `${hello} ${weatherCore}${signOff}`.trim();
 }

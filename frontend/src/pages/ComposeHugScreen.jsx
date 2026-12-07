@@ -16,7 +16,7 @@ import { translateToSouthAfricanLanguage } from '../services/translationApi';
 import { saveHugMessage } from '../services/hugStorage';
 import '../styles/ComposeHugScreen.css';
 
-const TONES = ['Warm', 'Short'];
+const TONES = ['Short', 'Long'];
 
 export default function ComposeHugScreen({
   weatherData,
@@ -32,7 +32,7 @@ export default function ComposeHugScreen({
   const [senderName, setSenderName] = useState(initialSenderName || '');
   const [language, setLanguage] = useState('isiXhosa');
   const [extraNote, setExtraNote] = useState('');
-  const [tone, setTone] = useState('Warm');
+  const [tone, setTone] = useState('Short');
   const [message, setMessage] = useState('');
   const [generating, setGenerating] = useState(false);
   const [translating, setTranslating] = useState(false);

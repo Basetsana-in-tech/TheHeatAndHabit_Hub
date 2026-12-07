@@ -7,6 +7,15 @@ function extractCandidateText(json) {
   return json?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
 }
 
+async function readErrorDetail(res) {
+  try {
+    const json = await res.json();
+    return String(json?.error?.message || '').slice(0, 180);
+  } catch {
+    return '';
+  }
+}
+
 /**
  * Calls Google Gemini using x-goog-api-key first, then falls back to the
  * Vertex AI Express endpoint for AQ.-prefixed Cloud service keys.
@@ -22,8 +31,9 @@ export async function callGemini(
   };
 
   let lastStatus = 502;
+  let lastDetail = '';
 
-  // 1. Google AI Studio / Gemini Developer API (x-goog-api-key works for both AIza and AQ keys)
+  // 1. Google AI Studio / Gemini Developer API
   try {
     const devRes = await fetch(GEMINI_DEV_URL, {
       method: 'POST',
@@ -39,6 +49,7 @@ export async function callGemini(
       if (text) return { ok: true, text };
     } else {
       lastStatus = devRes.status;
+      lastDetail = await readErrorDetail(devRes);
     }
   } catch {
     // Fall through to Vertex Express endpoint
@@ -59,11 +70,15 @@ export async function callGemini(
       const text = extractCandidateText(await vertexRes.json());
       if (text) return { ok: true, text };
     } else {
-      lastStatus = vertexRes.status;
+      const vDetail = await readErrorDetail(vertexRes);
+      if (!lastDetail) {
+        lastStatus = vertexRes.status;
+        lastDetail = vDetail;
+      }
     }
   } catch {
     // Return clean upstream failure
   }
 
-  return { ok: false, status: lastStatus, error: 'Upstream AI call failed' };
+  return { ok: false, status: lastStatus, detail: lastDetail, error: 'Upstream AI call failed' };
 }
