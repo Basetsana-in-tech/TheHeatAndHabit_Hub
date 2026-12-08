@@ -15,7 +15,7 @@ export async function generateAiCheckupMessage({
   tone = 'Short',
   extraNote = '',
 }) {
-  const range = WEATHER_RANGES[weatherData?.weatherRangeId || 'warm'] || WEATHER_RANGES.warm;
+  const range = WEATHER_RANGES[weatherData?.weatherRangeId || 'normal'] || WEATHER_RANGES.normal;
   const recipient = recipientName.trim();
   const extra = extraNote.trim();
 
@@ -28,7 +28,7 @@ export async function generateAiCheckupMessage({
         recipientName: recipient,
         senderName,
         location,
-        weatherLabel: range.label,
+        weatherLabel: range.badge || range.label,
         weatherDetail: weatherData?.detailLine || range.precautionLine,
         precaution: range.precautionLine,
         language,
@@ -153,20 +153,24 @@ function buildNativeOfflineFallback({ langMeta, recipient, location, rangeId, to
   const greet = recipient ? `${langMeta.greeting} ${recipient},` : `${langMeta.greeting},`;
   const langSet = NATIVE_TEMPLATES[langMeta.code];
   const templateKey =
-    rangeId === 'storm' || rangeId === 'cold' || rangeId === 'wind_fire' ? rangeId : 'warm';
-  const weatherTip = langSet
-    ? langSet[templateKey](city)
-    : `Thinking of you in ${city} today.`;
+    rangeId === 'flood_emergency' || rangeId === 'storm_alert'
+      ? 'storm'
+      : rangeId === 'cold' || rangeId === 'wind_fire'
+      ? rangeId
+      : rangeId === 'heat_watch' || rangeId === 'heat_alert' || rangeId === 'heat_emergency'
+      ? 'warm'
+      : null;
+  const weatherTip = langSet && templateKey ? langSet[templateKey](city) : '';
 
   if (extra) {
     const cleanExtra = extra.endsWith('.') || extra.endsWith('!') ? extra : `${extra}.`;
-    if (tone === 'Short') {
+    if (tone === 'Short' || !weatherTip) {
       return `${greet} ${cleanExtra} ${langMeta.closing}`.trim();
     }
     return `${greet} ${cleanExtra} ${weatherTip} ${langMeta.closing}`.trim();
   }
 
-  return `${greet} ${weatherTip} ${langMeta.closing}`.trim();
+  return `${greet}${weatherTip ? ` ${weatherTip}` : ''} ${langMeta.closing}`.trim();
 }
 
 function buildEnglishDraft({ recipient, location, rangeId, temp, tone, extra }) {
@@ -174,36 +178,52 @@ function buildEnglishDraft({ recipient, location, rangeId, temp, tone, extra }) 
   const hello = recipient ? `Hello ${recipient},` : 'Hello,';
 
   const tipsByWeather = {
-    heatwave: {
-      Short: `Hot day in ${city}! Sip water often and stay in the shade from 12 to 4.`,
-      Long: `I checked the weather in ${city} (${temp ? `${temp} degrees ` : ''}today) and wanted to check on you. Please drink water regularly and rest indoors or in the shade between 12 and 4.`,
+    normal: {
+      Short: `Just checking how your day in ${city} is going${temp ? ` (${temp}°)` : ''}. Keep water nearby if you head out.`,
+      Long: `I checked the forecast for ${city}${temp ? ` (${temp}° today)` : ''} and everything looks calm and comfortable. Just checking in on you — keep some water with you if you spend time in the sun today.`,
     },
-    storm: {
-      Short: `Storm alert in ${city}. Stay indoors away from windows and flooded roads.`,
-      Long: `I saw the storm warning for ${city} and wanted to check on you. Please stay safe inside away from windows and avoid any flooded roads.`,
+    heat_watch: {
+      Short: `Warming up to ${temp || '31+'}° in ${city}. Drink water steadily and rest in the shade around midday.`,
+      Long: `It looks pretty hot in ${city} today (${temp ? `up to ${temp}°` : '31–32°'}), which can sneak up on people indoors too. Please drink water regularly, keep shaded windows open, and check on elders or little ones.`,
+    },
+    heat_alert: {
+      Short: `High heat alert in ${city} (${temp || '33+'}°). Stay out of 11am–3pm sun and use cool damp cloths.`,
+      Long: `I saw a heat alert for ${city}${temp ? ` (${temp}°)` : ''}. Please skip heavy midday sun between 11am and 3pm, cool down with damp cloths, and store any medicines somewhere cool below 25°C.`,
+    },
+    heat_emergency: {
+      Short: `Extreme heat in ${city} (${temp || '35+'}°)! Rest in a cooled or shaded space and stay well hydrated.`,
+      Long: `Temperatures in ${city} are reaching dangerous levels today${temp ? ` (${temp}°)` : ''}. Please stay indoors in shade or air-conditioned spaces, pause midday chores, and call 112 or 10177 if anyone feels dizzy or unwell.`,
+    },
+    rain_watch: {
+      Short: `Showers possible in ${city} today. Take an umbrella and take care on wet roads.`,
+      Long: `There are some showers forecast in ${city} today, nothing severe. Please pack an umbrella, slow down on slick roads, and step indoors if any thunder rumbles.`,
+    },
+    storm_alert: {
+      Short: `Heavy thunderstorms forecast in ${city}. Stay inside away from underpasses and power lines.`,
+      Long: `There is a heavy storm alert for ${city} today. Please finish travel early, keep clear of low-lying roads and streams, and keep your phone charged in case the power trips.`,
+    },
+    flood_emergency: {
+      Short: `Severe rain and flash flood risk in ${city}! Please stay safely indoors and avoid flooded roads.`,
+      Long: `I saw a severe flood warning for ${city} and wanted to make sure you are safe inside. Please avoid crossing any flooded roads or bridges, keep torches handy, and call 112 or 10177 if you need help.`,
     },
     wind_fire: {
-      Short: `Strong winds in ${city} today. Secure loose items and stay clear of fires.`,
-      Long: `Strong winds are blowing in ${city} today, so I am checking in. Please secure loose items outside and stay clear of open fires or power lines.`,
+      Short: `Strong gusts in ${city} today. Secure loose items outside and stay clear of fires.`,
+      Long: `Strong winds are blowing in ${city} today, so I am checking in. Please secure loose items outside and stay clear of open fires or fallen power lines.`,
     },
     cold: {
-      Short: `Very cold in ${city} today. Dress warmly and keep fresh air flowing with heaters.`,
-      Long: `I saw how cold it is in ${city} today and thought of you. Please dress in warm layers and keep fresh air flowing if using a heater.`,
-    },
-    warm: {
-      Short: `Warm and sunny in ${city}. Carry water and stay in the shade today.`,
-      Long: `Thinking of you in ${city} today. It is warm and sunny, so please carry water and wear a hat if you go outside.`,
+      Short: `Cold drop in ${city} today. Dress in warm layers and crack a window if using a heater.`,
+      Long: `I saw how chilly it is in ${city} today and thought of you. Please layer up warmly and keep fresh air flowing if using any gas, paraffin, or coal heater.`,
     },
   };
 
-  const weatherSet = tipsByWeather[rangeId] || tipsByWeather.warm;
+  const weatherSet = tipsByWeather[rangeId] || tipsByWeather.normal;
   const lengthKey = tone === 'Long' ? 'Long' : 'Short';
   const weatherCore = weatherSet[lengthKey];
 
   if (extra) {
     const cleanExtra = extra.endsWith('.') || extra.endsWith('!') ? extra : `${extra}.`;
     if (lengthKey === 'Short') {
-      return `${hello} ${cleanExtra} (${city} weather: ${weatherCore})`.trim();
+      return `${hello} ${cleanExtra} (${city}: ${weatherCore})`.trim();
     }
     return `${hello} ${cleanExtra} ${weatherCore} Thinking of you.`.trim();
   }

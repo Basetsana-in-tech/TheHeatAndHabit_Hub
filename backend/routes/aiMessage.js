@@ -47,6 +47,7 @@ export async function handleAiMessage(body = {}, env = {}) {
   const systemPrompt = [
     `You write a caring South African check-up message entirely in ${language} (no hashtags, no URLs/links).`,
     lengthRule,
+    `Match the seriousness strictly to the actual weather alert level (${weatherLabel}): if it says GREEN · NORMAL or RAIN WATCH, keep the tone relaxed and never claim extreme heat or flooding.`,
     extra
       ? `The sender wrote <user_note> as the core message they want to send: translate and refine <user_note> naturally into ${language} so it is the main message, add a natural greeting/sign-off, and gently connect the weather context (${weatherLabel}) without sounding robotic or leaving English words behind.`
       : `Write a caring weather check-up message in ${language} based on the recipient's local weather and safety tip.`,

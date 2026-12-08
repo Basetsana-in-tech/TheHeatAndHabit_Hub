@@ -8,38 +8,97 @@ let cachedOverview = null;
 let cachedOverviewAt = 0;
 
 /**
- * Classify live weather measurements into SAWS-aligned safety warning ranges.
+ * Classify live weather measurements into SAWS / SAMRC / SA NDoH aligned alert levels.
+ * Heat thresholds: <31 normal (Green), 31-32.9 watch (Yellow), 33-34.9 alert (Orange), >=35 emergency (Red).
+ * Rain thresholds: <2mm/12h dry/trace (no flood/rain alert), 2-9.9mm showers (Yellow),
+ * 10-24.9mm heavy storm (Orange), >=25mm or >=15mm/h deluge flash flood risk (Red).
  */
 export function classifyWeatherRange({
   temp = 25,
   peakTemp = 25,
-  rainPct = 0,
   precipitation = 0,
   totalRainMm = 0,
   windKmh = 10,
   weatherCode = 0,
-  hasStormSymbol = false,
+  metSymbol = '',
 }) {
-  const stormCodes = new Set([63, 65, 67, 81, 82, 95, 96, 99]);
+  const sym = (metSymbol || '').toLowerCase();
+  const severeDelugeCodes = new Set([65, 82, 96, 99]);
+  const heavyStormCodes = new Set([63, 81, 95]);
+  const moderateRainCodes = new Set([61, 80, 67]);
+
+  const hasSevereSymbol = sym.includes('heavyrainandthunder') || sym.includes('heavyrainshowersandthunder') || sym.includes('heavyrain');
+  const hasModerateRainSymbol = sym.includes('rain') && !sym.includes('lightrain');
+
   if (
-    hasStormSymbol ||
-    stormCodes.has(weatherCode) ||
-    precipitation >= 2 ||
-    totalRainMm >= 5 ||
-    (rainPct >= 75 && totalRainMm >= 2)
+    totalRainMm >= 25 ||
+    precipitation >= 15 ||
+    ((severeDelugeCodes.has(weatherCode) || hasSevereSymbol) && totalRainMm >= 12)
   ) {
-    return 'storm';
+    return 'flood_emergency';
   }
+
+  if (
+    totalRainMm >= 10 ||
+    precipitation >= 5 ||
+    ((heavyStormCodes.has(weatherCode) || sym.includes('thunder')) && totalRainMm >= 4)
+  ) {
+    return 'storm_alert';
+  }
+
+  if (
+    totalRainMm >= 2 ||
+    precipitation >= 1.5 ||
+    ((moderateRainCodes.has(weatherCode) || hasModerateRainSymbol) && totalRainMm >= 1)
+  ) {
+    return 'rain_watch';
+  }
+
+  if (peakTemp >= 35 || temp >= 35) {
+    return 'heat_emergency';
+  }
+  if (peakTemp >= 33 || temp >= 33) {
+    return 'heat_alert';
+  }
+  if (peakTemp >= 31 || temp >= 31) {
+    return 'heat_watch';
+  }
+
   if (temp <= 13 && peakTemp <= 16) {
     return 'cold';
   }
   if (windKmh >= 36) {
     return 'wind_fire';
   }
-  if (peakTemp >= 33 || temp >= 32) {
-    return 'heatwave';
-  }
-  return 'warm';
+  return 'normal';
+}
+
+function describeMetSymbol(symbolCode = '') {
+  const sym = symbolCode.toLowerCase();
+  if (!sym) return 'Mostly clear';
+  if (sym.includes('thunder')) return 'Thunderstorms';
+  if (sym.includes('heavyrain')) return 'Heavy rain';
+  if (sym.includes('lightrain')) return 'Light rain';
+  if (sym.includes('rain')) return 'Rain showers';
+  if (sym.includes('cloudy')) return 'Overcast';
+  if (sym.includes('partlycloudy')) return 'Partly cloudy';
+  if (sym.includes('fair')) return 'Mostly sunny';
+  if (sym.includes('clearsky')) return 'Clear & sunny';
+  return 'Mostly clear';
+}
+
+function describeWmoCode(code = 0) {
+  if (code === 0) return 'Clear & sunny';
+  if (code === 1) return 'Mostly sunny';
+  if (code === 2) return 'Partly cloudy';
+  if (code === 3) return 'Overcast';
+  if (code === 45 || code === 48) return 'Foggy';
+  if (code >= 51 && code <= 57) return 'Light drizzle';
+  if (code === 61 || code === 80) return 'Rain showers';
+  if (code === 63 || code === 81) return 'Moderate rain';
+  if (code === 65 || code === 82) return 'Heavy downpour';
+  if (code >= 95) return 'Thunderstorms';
+  return 'Mostly clear';
 }
 
 function getJohannesburgDateAndHour(isoTimestamp) {
@@ -81,28 +140,97 @@ function buildDetailLine({
   windKmh,
 }) {
   const dayPrefix = isTomorrowPeak ? 'Tomorrow high' : 'High';
-  const highStr = `${dayPrefix} ${peakTemp}° around ${peakHourLabel}`;
-  if (rangeId === 'heatwave' || rangeId === 'warm') {
+  const highStr = `${dayPrefix} ${peakTemp}° (${peakHourLabel})`;
+
+  if (rangeId === 'flood_emergency' || rangeId === 'storm_alert' || rangeId === 'rain_watch') {
+    const rainStr =
+      totalRainMm >= 1
+        ? `${totalRainMm.toFixed(totalRainMm < 10 ? 1 : 0)} mm expected`
+        : `${rainPct}% rain chance`;
+    return `${highStr} · ${rainStr} · ${windKmh} km/h wind`;
+  }
+  if (rangeId === 'heat_emergency' || rangeId === 'heat_alert' || rangeId === 'heat_watch') {
     if (isTomorrowPeak && typeof temp === 'number') {
-      return `Now ${temp}° · ${highStr}`;
+      return `Now ${temp}° · ${highStr} · Low ${minTemp ?? peakTemp}°`;
     }
     const noonPart =
-      typeof noonTemp === 'number' && noonTemp >= 26
-        ? `${noonTemp}° by 12pm · hottest 12–4pm`
-        : 'hottest 12–4pm';
-    return `${highStr} · ${noonPart}`;
-  }
-  if (rangeId === 'storm') {
-    const rainPart =
-      totalRainMm >= 1
-        ? `${Math.round(totalRainMm)} mm rain expected`
-        : `${rainPct}% heavy rain`;
-    return `${highStr} · ${rainPart} · ${windKmh} km/h wind`;
+      typeof noonTemp === 'number' && noonTemp >= 28 ? ` · ${noonTemp}° by noon` : '';
+    return `${highStr} · Low ${minTemp ?? peakTemp}°${noonPart}`;
   }
   if (rangeId === 'wind_fire') {
-    return `${highStr} · ${windKmh} km/h wind · keep clear of sparks`;
+    return `${highStr} · ${windKmh} km/h gusts · Low ${minTemp ?? peakTemp}°`;
   }
-  return `${highStr} · low ${minTemp ?? peakTemp}° tonight`;
+  return `${highStr} · Low ${minTemp ?? peakTemp}° · ${windKmh} km/h wind`;
+}
+
+function buildNormalizedForecast({
+  loc,
+  temp,
+  humidity,
+  peakTemp,
+  minTemp,
+  peakHourLabel,
+  noonTemp,
+  isTomorrowPeak,
+  rainPct,
+  totalRainMm,
+  maxHourlyMm,
+  windKmh,
+  weatherCode = 0,
+  metSymbol = '',
+  sourceLabel,
+}) {
+  const weatherRangeId = classifyWeatherRange({
+    temp,
+    peakTemp,
+    precipitation: maxHourlyMm,
+    totalRainMm,
+    windKmh,
+    weatherCode,
+    metSymbol,
+  });
+  const range = WEATHER_RANGES[weatherRangeId] || WEATHER_RANGES.normal;
+  const conditionText = metSymbol
+    ? describeMetSymbol(metSymbol)
+    : describeWmoCode(weatherCode);
+
+  return {
+    cityName: loc.name,
+    city: loc.city,
+    province: loc.province,
+    lat: loc.lat,
+    lon: loc.lon,
+    temp,
+    humidity,
+    peakTemp,
+    peakHourLabel,
+    noonTemp,
+    minTemp,
+    rainPct,
+    rainMm: Number(totalRainMm.toFixed(1)),
+    windKmh,
+    conditionText,
+    alertLevel: range.alertLevel,
+    weatherRangeId,
+    badge: range.badge,
+    headline: range.headline,
+    precautionLine: range.precautionLine,
+    adviceSteps: range.adviceSteps || [],
+    detailLine: buildDetailLine({
+      rangeId: weatherRangeId,
+      peakTemp,
+      peakHourLabel,
+      isTomorrowPeak,
+      temp,
+      noonTemp,
+      minTemp,
+      rainPct,
+      totalRainMm,
+      windKmh,
+    }),
+    isLive: true,
+    sourceLabel,
+  };
 }
 
 function matchLocalSaCoords(query) {
@@ -225,7 +353,8 @@ function normalizeMetNoForecast(loc, data) {
   let maxHourlyMm = 0;
   let totalRainMm = 0;
   let maxWindMs = cur.wind_speed ?? 0;
-  let hasStormSymbol = false;
+  let strongSymbol = '';
+  const currentSymbol = curEntry?.data?.next_1_hours?.summary?.symbol_code || '';
 
   next12h.forEach((entry) => {
     const w = entry?.data?.instant?.details?.wind_speed;
@@ -235,8 +364,10 @@ function normalizeMetNoForecast(loc, data) {
     const sym = next1h?.summary?.symbol_code || '';
     if (mm > maxHourlyMm) maxHourlyMm = mm;
     totalRainMm += mm;
-    if (sym.includes('heavyrain') || sym.includes('thunder')) {
-      hasStormSymbol = true;
+    if (sym.includes('thunder') || sym.includes('heavyrain')) {
+      strongSymbol = sym;
+    } else if (!strongSymbol && mm >= 1 && sym.includes('rain')) {
+      strongSymbol = sym;
     }
   });
 
@@ -244,51 +375,31 @@ function normalizeMetNoForecast(loc, data) {
   const minTemp = Math.round(rawMin < 999 ? rawMin : temp);
   const peakHourLabel = formatHour12(peakHour24);
   const windKmh = Math.round(maxWindMs * 3.6);
-  const rainPct = totalRainMm >= 2 ? 75 : totalRainMm >= 0.5 ? 35 : 0;
+  const rainPct =
+    totalRainMm >= 10
+      ? 85
+      : totalRainMm >= 2
+      ? 55
+      : totalRainMm >= 0.3
+      ? 20
+      : 0;
 
-  const weatherRangeId = classifyWeatherRange({
-    temp,
-    peakTemp,
-    rainPct,
-    precipitation: maxHourlyMm,
-    totalRainMm,
-    windKmh,
-    hasStormSymbol,
-  });
-  const range = WEATHER_RANGES[weatherRangeId];
-
-  return {
-    cityName: loc.name,
-    city: loc.city,
-    province: loc.province,
-    lat: loc.lat,
-    lon: loc.lon,
+  return buildNormalizedForecast({
+    loc,
     temp,
     humidity,
     peakTemp,
+    minTemp,
     peakHourLabel,
     noonTemp,
-    minTemp,
+    isTomorrowPeak,
     rainPct,
+    totalRainMm,
+    maxHourlyMm,
     windKmh,
-    weatherRangeId,
-    badge: range.badge,
-    headline: range.headline,
-    detailLine: buildDetailLine({
-      rangeId: weatherRangeId,
-      peakTemp,
-      peakHourLabel,
-      isTomorrowPeak,
-      temp,
-      noonTemp,
-      minTemp,
-      rainPct,
-      totalRainMm,
-      windKmh,
-    }),
-    isLive: true,
+    metSymbol: strongSymbol || currentSymbol,
     sourceLabel: 'MET Norway (Yr) Live',
-  };
+  });
 }
 
 function normalizeOpenMeteoForecast(loc, data) {
@@ -340,7 +451,8 @@ function normalizeOpenMeteoForecast(loc, data) {
   let totalRainMm = 0;
   let maxWind = cur.wind_speed_10m ?? 0;
   let severeCode = cur.weather_code ?? 0;
-  const stormCodes = new Set([63, 65, 67, 81, 82, 95, 96, 99]);
+  const currentCode = cur.weather_code ?? 0;
+  const heavyCodes = new Set([63, 65, 81, 82, 95, 96, 99]);
 
   for (let idx = startIdx; idx < endIdx12; idx += 1) {
     const p = hourlyRainProb[idx] ?? 0;
@@ -351,7 +463,9 @@ function normalizeOpenMeteoForecast(loc, data) {
     if (mm > maxHourlyMm) maxHourlyMm = mm;
     totalRainMm += mm;
     if (w > maxWind) maxWind = w;
-    if (stormCodes.has(c)) severeCode = c;
+    if (heavyCodes.has(c) && (mm >= 0.5 || !heavyCodes.has(severeCode))) {
+      severeCode = c;
+    }
   }
 
   const peakTemp = Math.round(rawMax > -999 ? rawMax : temp);
@@ -361,49 +475,22 @@ function normalizeOpenMeteoForecast(loc, data) {
   const windKmh = Math.round(maxWind);
   const humidity = Math.round(cur.relative_humidity_2m ?? 50);
 
-  const weatherRangeId = classifyWeatherRange({
-    temp,
-    peakTemp,
-    rainPct,
-    precipitation: maxHourlyMm,
-    totalRainMm,
-    windKmh,
-    weatherCode: severeCode,
-  });
-  const range = WEATHER_RANGES[weatherRangeId];
-
-  return {
-    cityName: loc.name,
-    city: loc.city,
-    province: loc.province,
-    lat: loc.lat,
-    lon: loc.lon,
+  return buildNormalizedForecast({
+    loc,
     temp,
     humidity,
     peakTemp,
+    minTemp,
     peakHourLabel,
     noonTemp,
-    minTemp,
+    isTomorrowPeak,
     rainPct,
+    totalRainMm,
+    maxHourlyMm,
     windKmh,
-    weatherRangeId,
-    badge: range.badge,
-    headline: range.headline,
-    detailLine: buildDetailLine({
-      rangeId: weatherRangeId,
-      peakTemp,
-      peakHourLabel,
-      isTomorrowPeak,
-      temp,
-      noonTemp,
-      minTemp,
-      rainPct,
-      totalRainMm,
-      windKmh,
-    }),
-    isLive: true,
+    weatherCode: heavyCodes.has(severeCode) ? severeCode : currentCode,
     sourceLabel: 'Open-Meteo Live Weather',
-  };
+  });
 }
 
 async function fetchMetNoForecast(target) {
@@ -503,25 +590,38 @@ export async function fetchSouthAfricaLiveOverview() {
       { ...hub, name: `${hub.city}, ${hub.province}` },
       list[idx] || {}
     );
-    let score = 10 + forecast.peakTemp;
-    if (forecast.weatherRangeId === 'storm') score = 200 + forecast.rainPct;
-    else if (forecast.weatherRangeId === 'heatwave') score = 150 + forecast.peakTemp;
-    else if (forecast.weatherRangeId === 'wind_fire') score = 100 + forecast.windKmh;
-    else if (forecast.weatherRangeId === 'cold') score = 90 + (20 - forecast.temp);
+    let score = forecast.peakTemp;
+    if (forecast.weatherRangeId === 'flood_emergency' || forecast.weatherRangeId === 'heat_emergency') {
+      score = 400 + forecast.peakTemp + forecast.rainMm;
+    } else if (
+      forecast.weatherRangeId === 'storm_alert' ||
+      forecast.weatherRangeId === 'heat_alert' ||
+      forecast.weatherRangeId === 'wind_fire'
+    ) {
+      score = 300 + forecast.peakTemp + forecast.rainMm;
+    } else if (
+      forecast.weatherRangeId === 'heat_watch' ||
+      forecast.weatherRangeId === 'rain_watch' ||
+      forecast.weatherRangeId === 'cold'
+    ) {
+      score = 200 + forecast.peakTemp;
+    }
 
     return { ...forecast, score };
   });
 
   enriched.sort((a, b) => b.score - a.score);
+  const realAlerts = enriched.filter((item) => item.weatherRangeId !== 'normal');
 
   const overview = {
-    topUrgent: enriched.slice(0, 3),
+    topUrgent: realAlerts.slice(0, 3),
     provinceAlerts: enriched.slice(0, 3).map((item) => ({
       id: item.province.toLowerCase().replace(/\s+/g, '-'),
       region: item.province,
       cityObj: item,
       rangeId: item.weatherRangeId,
-      label: WEATHER_RANGES[item.weatherRangeId]?.label || 'Warm & sunny',
+      alertLevel: item.alertLevel,
+      label: WEATHER_RANGES[item.weatherRangeId]?.label || 'Normal',
     })),
   };
 

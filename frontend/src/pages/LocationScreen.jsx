@@ -15,11 +15,17 @@ import { fetchSouthAfricaLiveOverview } from '../services/sawsApi';
 import '../styles/LocationScreen.css';
 
 function chipIcon(rangeId) {
-  if (rangeId === 'storm') return <CloudRain size={13} color="#0284C7" />;
-  if (rangeId === 'heatwave') return <Flame size={13} color="#EA580C" />;
+  if (rangeId === 'flood_emergency') return <CloudRain size={13} color="#B91C1C" />;
+  if (rangeId === 'storm_alert' || rangeId === 'rain_watch') {
+    return <CloudRain size={13} color="#0284C7" />;
+  }
+  if (rangeId === 'heat_emergency') return <Flame size={13} color="#B91C1C" />;
+  if (rangeId === 'heat_alert' || rangeId === 'heat_watch') {
+    return <Flame size={13} color="#EA580C" />;
+  }
   if (rangeId === 'wind_fire') return <Wind size={13} color="#D97706" />;
   if (rangeId === 'cold') return <Snowflake size={13} color="#2563EB" />;
-  return <Sun size={13} color="#D97706" />;
+  return <Sun size={13} color="#16A34A" />;
 }
 
 export default function LocationScreen({
@@ -175,12 +181,12 @@ export default function LocationScreen({
 
         {urgentCities.length > 0 && (
           <div className="alerts-row">
-            <span className="alerts-row__label">Heat &amp; flood alerts:</span>
+            <span className="alerts-row__label">Active weather alerts:</span>
             {urgentCities.map((item) => (
               <button
                 key={item.cityName}
                 type="button"
-                className={`alert-chip theme--${item.weatherRangeId || 'warm'}`}
+                className={`alert-chip theme--${item.weatherRangeId || 'normal'}`}
                 onClick={() => {
                   setLocationInput(item.cityName);
                   onEnterLocation(item);
@@ -196,7 +202,11 @@ export default function LocationScreen({
 
         <section className="watchlist-card">
           <div className="watchlist-card__header">
-            <p className="watchlist-card__title">Where people need checking on today</p>
+            <p className="watchlist-card__title">
+              {urgentCities.length > 0
+                ? 'Provinces to watch today'
+                : 'Live South Africa conditions'}
+            </p>
             <span className="watchlist-card__live-pill">LIVE</span>
           </div>
 
@@ -208,7 +218,7 @@ export default function LocationScreen({
                 <button
                   key={row.id}
                   type="button"
-                  className={`watchlist-row theme--${row.rangeId || 'warm'}`}
+                  className={`watchlist-row theme--${row.rangeId || 'normal'}`}
                   onClick={() => {
                     setLocationInput(row.cityObj.cityName);
                     onEnterLocation(row.cityObj);
@@ -218,7 +228,9 @@ export default function LocationScreen({
                     <span className="watchlist-row__dot" />
                     {row.region}
                   </span>
-                  <span className="watchlist-row__badge">{row.label}</span>
+                  <span className="watchlist-row__badge">
+                    {row.label} · {row.cityObj?.peakTemp ?? '--'}°
+                  </span>
                 </button>
               ))}
             </div>

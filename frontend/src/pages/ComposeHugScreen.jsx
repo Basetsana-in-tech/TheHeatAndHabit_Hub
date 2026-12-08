@@ -9,6 +9,11 @@ import {
   Check,
   ExternalLink,
   Share2,
+  Thermometer,
+  Wind,
+  Droplets,
+  CloudRain,
+  ShieldCheck,
 } from 'lucide-react';
 import { SA_LANGUAGES, WEATHER_RANGES } from '../data/sawsData';
 import { generateAiCheckupMessage } from '../services/aiMessageApi';
@@ -25,8 +30,12 @@ export default function ComposeHugScreen({
   onSavedHug,
   onPreviewHug,
 }) {
-  const rangeId = weatherData?.weatherRangeId || 'warm';
-  const range = WEATHER_RANGES[rangeId] || WEATHER_RANGES.warm;
+  const rangeId = weatherData?.weatherRangeId || 'normal';
+  const range = WEATHER_RANGES[rangeId] || WEATHER_RANGES.normal;
+  const alertLevel = weatherData?.alertLevel || range.alertLevel || 'green';
+  const adviceSteps = weatherData?.adviceSteps?.length
+    ? weatherData.adviceSteps
+    : range.adviceSteps || [];
 
   const [recipientName, setRecipientName] = useState('');
   const [senderName, setSenderName] = useState(initialSenderName || '');
@@ -167,24 +176,88 @@ export default function ComposeHugScreen({
           </span>
         </header>
 
-        <section className={`weather-banner weather-banner--${rangeId}`}>
+        <section className={`weather-banner weather-banner--${rangeId} weather-level--${alertLevel}`}>
           <div className="weather-banner__top">
-            <span className={`weather-banner__badge weather-banner__badge--${rangeId}`}>
+            <span className={`weather-banner__badge weather-badge--${alertLevel}`}>
               {weatherData?.badge || range.badge}
             </span>
-
-            {typeof weatherData?.peakTemp === 'number' && (
+            {weatherData?.peakHourLabel && (
               <span className="weather-banner__high">
-                High {weatherData.peakTemp}° · {weatherData.peakHourLabel || '3pm'}
+                Peak {weatherData.peakHourLabel}
               </span>
             )}
           </div>
 
-          <h2 className="weather-banner__headline">
-            {weatherData?.headline || range.headline}
-          </h2>
+          <div className="weather-dash__hero">
+            <div className="weather-dash__temp-wrap">
+              <span className="weather-dash__temp">
+                {typeof weatherData?.temp === 'number' ? `${weatherData.temp}°` : '--'}
+              </span>
+              <div>
+                <p className="weather-dash__condition">
+                  {weatherData?.conditionText || range.label}
+                </p>
+                {typeof weatherData?.peakTemp === 'number' && (
+                  <p className="weather-dash__hl">
+                    H {weatherData.peakTemp}° · L {weatherData?.minTemp ?? weatherData.peakTemp}°
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
 
-          <p className="weather-banner__detail">{weatherData?.detailLine}</p>
+          <div className="weather-dash__metrics">
+            <div className="weather-metric">
+              <span className="weather-metric__label">
+                <Thermometer size={12} /> High / Low
+              </span>
+              <span className="weather-metric__val">
+                {typeof weatherData?.peakTemp === 'number'
+                  ? `${weatherData.peakTemp}° / ${weatherData?.minTemp ?? weatherData.peakTemp}°`
+                  : '--'}
+              </span>
+            </div>
+            <div className="weather-metric">
+              <span className="weather-metric__label">
+                <Wind size={12} /> Wind
+              </span>
+              <span className="weather-metric__val">
+                {typeof weatherData?.windKmh === 'number' ? `${weatherData.windKmh} km/h` : '--'}
+              </span>
+            </div>
+            <div className="weather-metric">
+              <span className="weather-metric__label">
+                <Droplets size={12} /> Humidity
+              </span>
+              <span className="weather-metric__val">
+                {typeof weatherData?.humidity === 'number' ? `${weatherData.humidity}%` : '--'}
+              </span>
+            </div>
+            <div className="weather-metric">
+              <span className="weather-metric__label">
+                <CloudRain size={12} /> Rain (12h)
+              </span>
+              <span className="weather-metric__val">
+                {typeof weatherData?.rainMm === 'number'
+                  ? `${weatherData.rainMm} mm (${weatherData?.rainPct ?? 0}%)`
+                  : `${weatherData?.rainPct ?? 0}%`}
+              </span>
+            </div>
+          </div>
+
+          <div className="weather-dash__advice">
+            <p className="weather-dash__advice-head">
+              <ShieldCheck size={14} /> {weatherData?.headline || range.headline}
+            </p>
+            {adviceSteps.length > 0 && (
+              <ul className="weather-dash__advice-list">
+                {adviceSteps.map((tip) => (
+                  <li key={tip}>{tip}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+
           <p className="weather-banner__source">
             {weatherData?.sourceLabel || 'Live forecast'} · readings can vary 1–2°C locally
           </p>
