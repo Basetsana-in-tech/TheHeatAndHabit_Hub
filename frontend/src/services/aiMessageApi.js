@@ -183,16 +183,16 @@ function buildEnglishDraft({ recipient, location, rangeId, temp, tone, extra }) 
       Long: `I checked the forecast for ${city}${temp ? ` (${temp}° today)` : ''} and everything looks calm and comfortable. Just checking in on you — keep some water with you if you spend time in the sun today.`,
     },
     heat_watch: {
-      Short: `Warming up to ${temp || '31+'}° in ${city}. Drink water steadily and rest in the shade around midday.`,
-      Long: `It looks pretty hot in ${city} today (${temp ? `up to ${temp}°` : '31–32°'}), which can sneak up on people indoors too. Please drink water regularly, keep shaded windows open, and check on elders or little ones.`,
+      Short: `It is hot in ${city} today. Please stay out of direct sun and drink plenty of water.`,
+      Long: `It looks hot in ${city} today (${temp ? `around ${temp}°` : '31–32°'}), which can build up indoors too. Please drink water regularly, keep shaded windows open, and check on elders or little ones.`,
     },
     heat_alert: {
-      Short: `High heat alert in ${city} (${temp || '33+'}°). Stay out of 11am–3pm sun and use cool damp cloths.`,
-      Long: `I saw a heat alert for ${city}${temp ? ` (${temp}°)` : ''}. Please skip heavy midday sun between 11am and 3pm, cool down with damp cloths, and store any medicines somewhere cool below 25°C.`,
+      Short: `There is high heat in ${city} (${temp || '33+'}°). Please rest in the shade and drink plenty of water.`,
+      Long: `I saw a heat alert for ${city}${temp ? ` (${temp}°)` : ''}. Please skip heavy midday sun between 11am and 3pm, rest in the shade, drink lots of water, and store medicines somewhere cool below 25°C.`,
     },
     heat_emergency: {
-      Short: `Extreme heat in ${city} (${temp || '35+'}°)! Rest in a cooled or shaded space and stay well hydrated.`,
-      Long: `Temperatures in ${city} are reaching dangerous levels today${temp ? ` (${temp}°)` : ''}. Please stay indoors in shade or air-conditioned spaces, pause midday chores, and call 112 or 10177 if anyone feels dizzy or unwell.`,
+      Short: `Extreme heat is hitting ${city} (${temp || '35+'}°). Please stay indoors in a cool shaded room and drink plenty of water.`,
+      Long: `Temperatures in ${city} are reaching dangerous levels today${temp ? ` (${temp}°)` : ''}. Please stay indoors in shade or air-conditioned spaces, pause midday chores, drink plenty of water, and call 112 or 10177 if anyone feels dizzy or unwell.`,
     },
     rain_watch: {
       Short: `Showers possible in ${city} today. Take an umbrella and take care on wet roads.`,
@@ -221,9 +221,10 @@ function buildEnglishDraft({ recipient, location, rangeId, temp, tone, extra }) 
   const weatherCore = weatherSet[lengthKey];
 
   if (extra) {
-    const cleanExtra = extra.endsWith('.') || extra.endsWith('!') ? extra : `${extra}.`;
+    const cleanExtra =
+      extra.endsWith('.') || extra.endsWith('!') || extra.endsWith('?') ? extra : `${extra}.`;
     if (lengthKey === 'Short') {
-      return `${hello} ${cleanExtra} (${city}: ${weatherCore})`.trim();
+      return `${hello} ${cleanExtra} ${weatherCore}`.trim();
     }
     return `${hello} ${cleanExtra} ${weatherCore} Thinking of you.`.trim();
   }

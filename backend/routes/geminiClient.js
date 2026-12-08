@@ -1,9 +1,15 @@
-const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-2.5-flash'];
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash-lite'];
 const GEMINI_DEV_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 const VERTEX_EXPRESS_BASE = 'https://aiplatform.googleapis.com/v1/publishers/google/models';
+const RETRYABLE_STATUSES = new Set([404, 429, 500, 502, 503]);
 
 function extractCandidateText(json) {
-  return json?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+  const parts = json?.candidates?.[0]?.content?.parts || [];
+  return parts
+    .filter((p) => !p.thought && typeof p.text === 'string')
+    .map((p) => p.text)
+    .join('')
+    .trim();
 }
 
 async function readErrorDetail(res) {
@@ -16,17 +22,18 @@ async function readErrorDetail(res) {
 }
 
 /**
- * Calls Google Gemini (preferring gemini-3.5-flash-lite) using x-goog-api-key first,
- * falling back to Vertex AI Express for Cloud-bound AQ. keys if needed.
+ * Calls Google Gemini (preferring gemini-2.5-flash for strong SA language grammar,
+ * with generous token budget so thinking tokens never truncate the output).
  */
 export async function callGemini(
   apiKey,
-  { systemPrompt, userPrompt, temperature = 0.7, maxOutputTokens = 240 }
+  { systemPrompt, userPrompt, temperature = 0.5, maxOutputTokens = 1200 }
 ) {
+  const safeMaxTokens = Math.max(maxOutputTokens, 1024);
   const payload = {
     systemInstruction: { parts: [{ text: systemPrompt }] },
     contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-    generationConfig: { temperature, maxOutputTokens },
+    generationConfig: { temperature, maxOutputTokens: safeMaxTokens },
   };
 
   let lastStatus = 502;
@@ -49,7 +56,7 @@ export async function callGemini(
       } else {
         lastStatus = devRes.status;
         lastDetail = await readErrorDetail(devRes);
-        if (devRes.status !== 404) break;
+        if (!RETRYABLE_STATUSES.has(devRes.status)) break;
       }
     } catch {
       // Try next model or fallback
@@ -76,7 +83,7 @@ export async function callGemini(
           lastStatus = vertexRes.status;
           lastDetail = vDetail;
         }
-        if (vertexRes.status !== 404) break;
+        if (!RETRYABLE_STATUSES.has(vertexRes.status)) break;
       }
     } catch {
       // Return clean upstream failure
