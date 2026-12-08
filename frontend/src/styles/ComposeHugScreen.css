@@ -32,9 +32,9 @@
 .weather-banner {
   background: linear-gradient(135deg, #1E6B47 0%, #14532D 100%);
   color: #FFFFFF;
-  border-radius: 20px;
-  padding: 1.15rem 1.2rem;
-  margin-bottom: 1.35rem;
+  border-radius: 18px;
+  padding: 1rem 1.05rem;
+  margin-bottom: 1.05rem;
   box-shadow: 0 10px 24px rgba(17, 36, 25, 0.14);
 }
 
@@ -259,6 +259,7 @@
 .compose-name-box-input {
   width: 100%;
   min-width: 0;
+  min-height: 46px;
   background: var(--surface);
   border: 1px solid var(--border-soft);
   border-radius: 14px;
@@ -330,35 +331,32 @@
   gap: 0.3rem;
 }
 
-.compose-lang-row {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  width: 100%;
-}
-
-.compose-lang-label {
-  font-size: 0.88rem;
-  color: var(--ink-muted);
-  font-weight: 500;
-  flex-shrink: 0;
-}
-
 .compose-lang-select {
-  flex: 1;
-  min-width: 0;
   width: 100%;
+  min-width: 0;
+  min-height: 46px;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-  background: var(--surface);
+  background-color: var(--surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235B6B61' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+  background-size: 16px 16px;
+  -webkit-appearance: none;
+  appearance: none;
   border: 1px solid var(--border-soft);
   border-radius: 14px;
-  padding: 0.68rem 0.9rem;
+  padding: 0.65rem 2.4rem 0.65rem 0.85rem;
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink);
   outline: none;
+  cursor: pointer;
+}
+
+.compose-lang-select:focus {
+  border-color: var(--forest-green);
 }
 
 .compose-note-box {
@@ -485,29 +483,17 @@
   margin-left: auto;
 }
 
-@media (min-width: 520px) {
-  .weather-dash__metrics {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 390px) {
   .weather-banner {
-    padding: 1rem;
+    padding: 0.92rem 0.95rem;
   }
 
   .weather-dash__temp {
-    font-size: 2.2rem;
+    font-size: 2.15rem;
   }
 
   .compose-names-grid {
     grid-template-columns: 1fr;
-  }
-
-  .compose-lang-row {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.35rem;
   }
 
   .share-card__open-btn {

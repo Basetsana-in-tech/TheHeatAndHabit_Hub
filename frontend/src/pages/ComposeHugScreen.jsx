@@ -309,8 +309,8 @@ export default function ComposeHugScreen({
             {nameError && <p className="compose-name-error">{nameError}</p>}
           </div>
 
-          <div className="compose-lang-row">
-            <label htmlFor="lang-select" className="compose-lang-label">
+          <div className="compose-name-field">
+            <label htmlFor="lang-select" className="compose-name-label">
               Write it in
             </label>
             <select
