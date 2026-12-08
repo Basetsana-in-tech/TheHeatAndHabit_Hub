@@ -21,24 +21,39 @@
   padding: 0;
 }
 
-html,
-body {
+html {
   width: 100%;
-  overflow-x: hidden;
+  max-width: 100%;
+  overflow-x: clip;
+  scrollbar-gutter: stable;
 }
 
 body {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   background-color: var(--bg-mint);
   color: var(--ink);
   line-height: 1.45;
   min-height: 100vh;
+  min-height: 100dvh;
+  touch-action: manipulation;
   -webkit-font-smoothing: antialiased;
 }
 
 #root {
   width: 100%;
   min-height: 100vh;
+  min-height: 100dvh;
+}
+
+input,
+select,
+textarea {
+  font-family: inherit;
+  font-size: 16px;
+  max-width: 100%;
 }
 
 h1, h2, h3 {
@@ -55,19 +70,32 @@ button {
 .hug-shell {
   width: 100%;
   min-height: 100vh;
+  min-height: 100dvh;
   background: var(--bg-mint);
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 1.25rem 1rem 2.5rem;
+  padding: max(1rem, env(safe-area-inset-top)) max(0.9rem, env(safe-area-inset-right))
+    max(2.25rem, env(safe-area-inset-bottom)) max(0.9rem, env(safe-area-inset-left));
 }
 
 .hug-container {
   width: 100%;
-  max-width: 440px;
+  max-width: 480px;
   min-width: 0;
+  margin-inline: auto;
   display: flex;
   flex-direction: column;
+}
+
+@media (min-width: 640px) {
+  .hug-shell {
+    padding: 1.75rem 1.5rem 3rem;
+  }
+
+  .hug-container {
+    max-width: 560px;
+  }
 }
 
 .btn-forest-dark {
@@ -86,9 +114,11 @@ button {
   transition: transform 0.14s ease, opacity 0.14s ease;
 }
 
-.btn-forest-dark:hover:not(:disabled) {
-  opacity: 0.93;
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .btn-forest-dark:hover:not(:disabled) {
+    opacity: 0.93;
+    transform: translateY(-1px);
+  }
 }
 
 .btn-forest-dark:disabled {
@@ -111,9 +141,11 @@ button {
   transition: background 0.14s ease, transform 0.14s ease;
 }
 
-.btn-forest-green:hover:not(:disabled) {
-  background: var(--forest-green-hover);
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .btn-forest-green:hover:not(:disabled) {
+    background: var(--forest-green-hover);
+    transform: translateY(-1px);
+  }
 }
 
 .btn-forest-green:disabled {

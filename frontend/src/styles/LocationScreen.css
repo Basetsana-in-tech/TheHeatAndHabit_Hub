@@ -80,7 +80,7 @@
   border: 1px solid var(--border-soft);
   border-radius: 14px;
   padding: 0.68rem 0.75rem;
-  font-size: 0.92rem;
+  font-size: 1rem;
   font-weight: 600;
   color: var(--ink);
   outline: none;
@@ -418,8 +418,18 @@
   color: var(--forest-green);
 }
 
-@media (max-width: 360px) {
+@media (max-width: 390px) {
   .location-select-grid {
     grid-template-columns: 1fr;
+  }
+
+  .watchlist-card {
+    padding: 1rem 0.9rem 0.9rem;
+  }
+
+  .watchlist-row {
+    padding: 0.6rem 0.72rem;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.5rem;
   }
 }
