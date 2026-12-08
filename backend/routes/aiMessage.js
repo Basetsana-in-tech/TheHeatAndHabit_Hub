@@ -73,7 +73,7 @@ export async function handleAiMessage(body = {}, env = {}) {
       systemPrompt,
       userPrompt: prompt,
       temperature: 0.7,
-      maxOutputTokens: tone === 'Long' ? 320 : 180,
+      maxOutputTokens: tone === 'Long' ? 800 : 500,
     });
 
     if (!result.ok) {
